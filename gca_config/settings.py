@@ -109,7 +109,19 @@ CSRF_FAILURE_VIEW = 'portal.views.csrf_failure_view'
 # Code de sécurité financier pour autoriser les opérations de paiement
 ADMIN_FINANCIAL_SECURITY_CODE = '8081'
 
-# Configuration Mode WhatsApp Automatique (Passerelle WAHA - WhatsApp HTTP API)
+# Configuration Mode WhatsApp Automatique
+# Fournisseur actif : 'auto' (Meta Cloud API si configurée, sinon UltraMsg, sinon WAHA), 'meta', 'waha', 'ultramsg'
+WHATSAPP_PROVIDER = os.getenv('WHATSAPP_PROVIDER', 'auto')
+
+# 1. Meta WhatsApp Business Cloud API (Officiel - Recommandé 99.9% fiabilité)
+WHATSAPP_META_ACCESS_TOKEN = os.getenv('WHATSAPP_META_ACCESS_TOKEN', '')
+WHATSAPP_META_PHONE_NUMBER_ID = os.getenv('WHATSAPP_META_PHONE_NUMBER_ID', '')
+WHATSAPP_META_API_VERSION = os.getenv('WHATSAPP_META_API_VERSION', 'v21.0')
+WHATSAPP_META_USE_TEMPLATES = os.getenv('WHATSAPP_META_USE_TEMPLATES', 'false').lower() in ('1', 'true', 'yes')
+WHATSAPP_META_TEMPLATE_REMINDER_FR = os.getenv('WHATSAPP_META_TEMPLATE_REMINDER_FR', 'rappel_seance_fr')
+WHATSAPP_META_TEMPLATE_REMINDER_AR = os.getenv('WHATSAPP_META_TEMPLATE_REMINDER_AR', 'rappel_seance_ar')
+
+# 2. Passerelle WAHA (WhatsApp HTTP API locale)
 WHATSAPP_GATEWAY_URL = os.getenv('WHATSAPP_GATEWAY_URL', 'http://127.0.0.1:3000/api/sendText')
 WHATSAPP_TOKEN = os.getenv('WHATSAPP_TOKEN', 'edff40183779418cbfd267b471253777')
 WHATSAPP_SESSION_NAME = os.getenv('WHATSAPP_SESSION_NAME', 'default')

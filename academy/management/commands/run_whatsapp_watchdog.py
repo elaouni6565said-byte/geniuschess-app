@@ -55,6 +55,10 @@ class Command(BaseCommand):
         self.stdout.write(f"1. Passerelle WhatsApp : {waha_badge} ({health.get('status')} - {health.get('detail')})")
         if res.get('waha_repaired'):
             self.stdout.write(self.style.SUCCESS("   ✓ Auto-réparation déclenchée : Conteneur Docker redémarré avec succès !"))
+        if res.get('skipped_locked'):
+            self.stdout.write(self.style.WARNING("   ⏳ Cycle ignoré : une autre exécution du watchdog est déjà en cours."))
+        elif res.get('aborted_gateway_down'):
+            self.stdout.write(self.style.WARNING("   ⏸️ Envois différés : passerelle indisponible (aucun essai élève consommé)."))
 
         self.stdout.write(f"\n2. Bilan de la distribution des rappels de séance :")
         self.stdout.write(f"   • Total élèves programmés : {res['total_expected']}")

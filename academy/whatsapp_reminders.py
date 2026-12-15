@@ -242,21 +242,51 @@ def get_daily_sessions_reminders(target_date=None):
     return reminders_data
 
 
-def send_whatsapp_via_gateway(phone, message):
+def get_active_whatsapp_provider():
     """
-    Sends a WhatsApp message via an external API Gateway if configured in settings.
-    Supports WAHA (local or remote), UltraMsg, Wasapi, Green API or generic Webhook.
+    Détermine le fournisseur WhatsApp actif :
+    - 'meta' : WhatsApp Business Cloud API officielle (Meta)
+    - 'ultramsg' : Passerelle UltraMsg
+    - 'waha' : Passerelle WAHA locale
+    - 'webhook' : Webhook générique
+    """
+    provider = getattr(settings, 'WHATSAPP_PROVIDER', 'auto').strip().lower()
+    meta_token = getattr(settings, 'WHATSAPP_META_ACCESS_TOKEN', '').strip()
+    meta_phone_id = getattr(settings, 'WHATSAPP_META_PHONE_NUMBER_ID', '').strip()
+    gateway_url = getattr(settings, 'WHATSAPP_GATEWAY_URL', '').strip()
+    token = getattr(settings, 'WHATSAPP_TOKEN', '').strip()
+    instance_id = getattr(settings, 'WHATSAPP_INSTANCE_ID', '').strip()
+
+    if provider == 'meta' or (provider == 'auto' and meta_token and meta_phone_id):
+        if meta_token and meta_phone_id:
+            return 'meta'
+    if provider == 'ultramsg' or (provider == 'auto' and ('ultramsg.com' in gateway_url or instance_id)):
+        if token and (instance_id or 'ultramsg.com' in gateway_url):
+            return 'ultramsg'
+    if provider == 'waha' or (provider == 'auto' and (':3000' in gateway_url or 'sendText' in gateway_url or 'waha' in gateway_url)):
+        if gateway_url:
+            return 'waha'
+    if gateway_url:
+        return 'webhook'
+    return None
+
+
+def send_whatsapp_via_gateway(phone, message, template_name=None, template_lang=None, template_params=None):
+    """
+    Sends a WhatsApp message via the configured API Gateway.
+    Supports Meta WhatsApp Business Cloud API (official), WAHA, UltraMsg, or generic Webhook.
     """
     import json
     import urllib.request
     import urllib.error
 
+    provider = get_active_whatsapp_provider()
     gateway_url = getattr(settings, 'WHATSAPP_GATEWAY_URL', '').strip()
     token = getattr(settings, 'WHATSAPP_TOKEN', '').strip()
     instance_id = getattr(settings, 'WHATSAPP_INSTANCE_ID', '').strip()
     session_name = getattr(settings, 'WHATSAPP_SESSION_NAME', 'default').strip()
 
-    if not (gateway_url or (token and instance_id)):
+    if not provider:
         return {'success': False, 'error': 'No WhatsApp Gateway configured.'}
 
     wa_phone = format_phone_for_whatsapp(phone)
@@ -264,8 +294,52 @@ def send_whatsapp_via_gateway(phone, message):
         return {'success': False, 'error': 'Invalid phone number.'}
 
     try:
+        # 0. Meta WhatsApp Business Cloud API (Officiel)
+        if provider == 'meta':
+            meta_token = getattr(settings, 'WHATSAPP_META_ACCESS_TOKEN', '').strip()
+            meta_phone_id = getattr(settings, 'WHATSAPP_META_PHONE_NUMBER_ID', '').strip()
+            meta_version = getattr(settings, 'WHATSAPP_META_API_VERSION', 'v21.0').strip() or 'v21.0'
+            url = f"https://graph.facebook.com/{meta_version}/{meta_phone_id}/messages"
+
+            if template_name:
+                body_dict = {
+                    'messaging_product': 'whatsapp',
+                    'recipient_type': 'individual',
+                    'to': wa_phone,
+                    'type': 'template',
+                    'template': {
+                        'name': template_name,
+                        'language': {'code': template_lang or 'fr'},
+                    },
+                }
+                if template_params:
+                    body_dict['template']['components'] = [
+                        {
+                            'type': 'body',
+                            'parameters': [{'type': 'text', 'text': str(v)} for v in template_params],
+                        }
+                    ]
+            else:
+                body_dict = {
+                    'messaging_product': 'whatsapp',
+                    'recipient_type': 'individual',
+                    'to': wa_phone,
+                    'type': 'text',
+                    'text': {'preview_url': False, 'body': message},
+                }
+
+            payload = json.dumps(body_dict).encode('utf-8')
+            headers = {
+                'Content-Type': 'application/json',
+                'Authorization': f"Bearer {meta_token}",
+            }
+            req = urllib.request.Request(url, data=payload, headers=headers)
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                res_data = json.loads(resp.read().decode('utf-8'))
+                return {'success': True, 'provider': 'meta', 'response': res_data, 'sent_to': wa_phone}
+
         # 1. WAHA (WhatsApp HTTP API - local or remote)
-        if ':3000' in gateway_url or 'sendText' in gateway_url or 'waha' in gateway_url:
+        if provider == 'waha':
             url = gateway_url if gateway_url.endswith('/api/sendText') else f"{gateway_url.rstrip('/')}/api/sendText"
             payload = json.dumps({
                 'session': session_name or 'default',
@@ -280,10 +354,10 @@ def send_whatsapp_via_gateway(phone, message):
             req = urllib.request.Request(url, data=payload, headers=headers)
             with urllib.request.urlopen(req, timeout=25) as resp:
                 res_data = json.loads(resp.read().decode('utf-8'))
-                return {'success': True, 'response': res_data, 'sent_to': wa_phone}
+                return {'success': True, 'provider': 'waha', 'response': res_data, 'sent_to': wa_phone}
 
         # 2. UltraMsg
-        elif 'ultramsg.com' in gateway_url or instance_id:
+        elif provider == 'ultramsg':
             url = gateway_url if gateway_url else f"https://api.ultramsg.com/{instance_id}/messages/chat"
             payload = urllib.parse.urlencode({
                 'token': token,
@@ -295,16 +369,23 @@ def send_whatsapp_via_gateway(phone, message):
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)',
             }
             req = urllib.request.Request(url, data=payload, headers=headers)
-            with urllib.request.urlopen(req, timeout=5) as resp:
+            with urllib.request.urlopen(req, timeout=15) as resp:
                 res_data = json.loads(resp.read().decode('utf-8'))
-                return {'success': True, 'response': res_data, 'sent_to': wa_phone}
+                return {'success': True, 'provider': 'ultramsg', 'response': res_data, 'sent_to': wa_phone}
 
         # 3. Generic JSON Webhook
         else:
             payload = json.dumps({'phone': wa_phone, 'message': message, 'token': token}).encode('utf-8')
             req = urllib.request.Request(gateway_url, data=payload, headers={'Content-Type': 'application/json'})
-            with urllib.request.urlopen(req, timeout=3) as resp:
-                return {'success': True, 'sent_to': wa_phone}
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return {'success': True, 'provider': 'webhook', 'sent_to': wa_phone}
+    except urllib.error.HTTPError as e:
+        err_body = ''
+        try:
+            err_body = e.read().decode('utf-8', errors='ignore')[:300]
+        except Exception:
+            pass
+        return {'success': False, 'error': f'HTTP {e.code} ({e.reason}): {err_body}'.strip()}
     except (urllib.error.URLError, TimeoutError) as e:
         return {'success': False, 'error': f'Gateway unreachable or timeout (25s): {e}'}
     except Exception as e:

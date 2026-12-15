@@ -229,3 +229,82 @@ def test_robotique_wednesday_and_sunday_schedules():
     assert sun is not None and sun.end_time == time(12, 0)
     assert sun.notification_time == time(9, 30)
 
+
+@pytest.mark.django_db
+def test_meta_cloud_api_send_text_and_template(settings, monkeypatch):
+    import json
+    from unittest.mock import MagicMock
+    from academy.whatsapp_reminders import send_whatsapp_via_gateway, get_active_whatsapp_provider
+
+    settings.WHATSAPP_PROVIDER = 'meta'
+    settings.WHATSAPP_META_ACCESS_TOKEN = 'test_meta_token'
+    settings.WHATSAPP_META_PHONE_NUMBER_ID = '1234567890'
+    settings.WHATSAPP_META_API_VERSION = 'v21.0'
+
+    assert get_active_whatsapp_provider() == 'meta'
+
+    captured_requests = []
+
+    class FakeResp:
+        def __init__(self, body):
+            self._body = body
+
+        def read(self):
+            return json.dumps(self._body).encode('utf-8')
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def fake_urlopen(req, timeout=20):
+        captured_requests.append((req.full_url, dict(req.header_items()), json.loads(req.data.decode('utf-8'))))
+        return FakeResp({'messages': [{'id': 'wamid.test123'}]})
+
+    monkeypatch.setattr('urllib.request.urlopen', fake_urlopen)
+
+    res_txt = send_whatsapp_via_gateway('0606424142', 'Bonjour test')
+    assert res_txt['success'] is True
+    assert res_txt['provider'] == 'meta'
+    url1, hdrs1, body1 = captured_requests[0]
+    assert 'graph.facebook.com/v21.0/1234567890/messages' in url1
+    assert body1['type'] == 'text'
+    assert body1['to'] == '212606424142'
+
+    res_tpl = send_whatsapp_via_gateway(
+        '0606424142',
+        'Fallback',
+        template_name='rappel_seance_fr',
+        template_lang='fr',
+        template_params=['Malak', 'Échecs', '15/12/2026', '10:30 - 12:00'],
+    )
+    assert res_tpl['success'] is True
+    _, _, body2 = captured_requests[1]
+    assert body2['type'] == 'template'
+    assert body2['template']['name'] == 'rappel_seance_fr'
+    assert len(body2['template']['components'][0]['parameters']) == 4
+
+
+@pytest.mark.django_db
+def test_watchdog_aborts_cleanly_when_gateway_down(monkeypatch):
+    from datetime import date
+    from academy.models import WhatsAppDispatchLog
+    from academy.whatsapp_watchdog import run_reminders_watchdog_loop
+
+    monkeypatch.setattr(
+        'academy.whatsapp_watchdog.check_waha_health',
+        lambda: {'healthy': False, 'provider': 'waha', 'status': 'UNREACHABLE', 'detail': 'Down'}
+    )
+    monkeypatch.setattr(
+        'academy.whatsapp_watchdog.repair_waha_service',
+        lambda: {'repaired': False, 'detail': 'Still down'}
+    )
+
+    before_count = WhatsAppDispatchLog.objects.count()
+    res = run_reminders_watchdog_loop(target_date=date(2026, 9, 27))
+    assert res['aborted_gateway_down'] is True
+    assert res['permanent_failures'] == 0
+    assert WhatsAppDispatchLog.objects.count() == before_count
+
+
