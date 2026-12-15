@@ -160,13 +160,49 @@ def check_waha_health():
         return {'healthy': False, 'provider': 'waha', 'status': 'ERROR', 'detail': str(e)}
 
 
+def _try_restart_waha_session():
+    """
+    Tente de redémarrer uniquement la session WhatsApp via l'API WAHA
+    (beaucoup plus rapide que de redémarrer tout le conteneur Docker).
+    """
+    gateway_url = getattr(settings, 'WHATSAPP_GATEWAY_URL', 'http://127.0.0.1:3000/api/sendText')
+    token = getattr(settings, 'WHATSAPP_TOKEN', '')
+    session_name = getattr(settings, 'WHATSAPP_SESSION_NAME', 'default') or 'default'
+    base_url = gateway_url.split('/api/')[0] if '/api/' in gateway_url else 'http://127.0.0.1:3000'
+    start_url = f"{base_url}/api/sessions/{session_name}/start"
+
+    headers = {'Content-Type': 'application/json', 'User-Agent': 'GCA-Watchdog/3.0'}
+    if token:
+        headers['X-Api-Key'] = token
+
+    try:
+        req = urllib.request.Request(start_url, data=b'{}', headers=headers, method='POST')
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            if resp.status in (200, 201):
+                for _ in range(4):
+                    pytime.sleep(5)
+                    h = check_waha_health()
+                    if h.get('healthy'):
+                        return h
+    except Exception:
+        pass
+    return None
+
+
 def repair_waha_service():
     """
-    Tente de réparer automatiquement la passerelle WAHA en redémarrant le conteneur Docker,
-    en évitant les redémarrages en boucle si le conteneur vient tout juste de démarrer.
+    Tente de réparer automatiquement la passerelle WAHA :
+    1. Si WAHA répond mais que la session est STOPPED/FAILED, relance la session via l'API.
+    2. Sinon, redémarre le conteneur Docker en évitant les redémarrages en boucle (< 3 min).
     """
     if get_active_whatsapp_provider() != 'waha':
         return {'repaired': False, 'detail': 'Réparation Docker ignorée (fournisseur non-WAHA actif).'}
+
+    # Étape 1 : tentative douce via l'API WAHA si le conteneur répond
+    soft_health = _try_restart_waha_session()
+    if soft_health and soft_health.get('healthy'):
+        logger.info("Watchdog : Session WAHA relancée avec succès via API sans redémarrer Docker.")
+        return {'repaired': True, 'health': soft_health, 'detail': 'Session WAHA relancée via API.'}
 
     uptime = _get_waha_container_uptime_seconds()
     if uptime is not None and uptime < WAHA_MIN_UPTIME_BEFORE_RESTART_SECONDS:

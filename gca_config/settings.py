@@ -121,10 +121,11 @@ WHATSAPP_META_USE_TEMPLATES = os.getenv('WHATSAPP_META_USE_TEMPLATES', 'false').
 WHATSAPP_META_TEMPLATE_REMINDER_FR = os.getenv('WHATSAPP_META_TEMPLATE_REMINDER_FR', 'rappel_seance_fr')
 WHATSAPP_META_TEMPLATE_REMINDER_AR = os.getenv('WHATSAPP_META_TEMPLATE_REMINDER_AR', 'rappel_seance_ar')
 
-# 2. Passerelle WAHA (WhatsApp HTTP API locale)
+# 2. Passerelle WAHA (WhatsApp HTTP API locale) ou UltraMsg
 WHATSAPP_GATEWAY_URL = os.getenv('WHATSAPP_GATEWAY_URL', 'http://127.0.0.1:3000/api/sendText')
 WHATSAPP_TOKEN = os.getenv('WHATSAPP_TOKEN', 'edff40183779418cbfd267b471253777')
 WHATSAPP_SESSION_NAME = os.getenv('WHATSAPP_SESSION_NAME', 'default')
+WHATSAPP_INSTANCE_ID = os.getenv('WHATSAPP_INSTANCE_ID', '')
 
 # Configuration Google Drive (Stockage Cloud 5 To pour Photos & Vidéos via OAuth2 Personnel)
 GOOGLE_DRIVE_FOLDER_ID = os.getenv('GOOGLE_DRIVE_FOLDER_ID', '1MwD-jVDclNwRSjtFr9UbnUWOM-TvwKTh')
