@@ -10,7 +10,7 @@
     {% endif %}
     <title>{% block title %}{% trans "app_name" %}{% endblock %} — GCA 2026</title>
     <link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
-    <link rel="stylesheet" href="{% static 'css/gca-style.css' %}?v=20260907.7">
+    <link rel="stylesheet" href="{% static 'css/gca-style.css' %}?v=20261216.1">
     
     <!-- PWA & Mobile Web App Capabilities -->
     <meta name="theme-color" content="#0A192F">
@@ -46,15 +46,81 @@
 </head>
 <body>
 
-    <!-- Official Bilingual Navbar -->
+    <!-- Official Bilingual Navbar (2-Tier Clean Layout) -->
     <header class="gca-navbar">
-        <div class="brand-section">
-            <a href="{% if request.user.is_authenticated and request.user.is_parent_role %}{% url 'portal:parent_space' %}{% elif request.user.is_authenticated and request.user.is_trainer_role %}{% url 'portal:trainer_space' %}{% else %}{% url 'portal:dashboard' %}{% endif %}" style="display: inline-flex; align-items: center; text-decoration: none;">
-                <img src="{% static 'img/logo.png' %}" alt="Logo Genius Chess Academy" class="brand-logo-img">
-            </a>
-            <div class="brand-titles">
-                <h1>{% trans "app_name" %}</h1>
-                <span>{% trans "app_tagline" %}</span>
+        <div class="gca-navbar-top">
+            <div class="brand-section">
+                <a href="{% if request.user.is_authenticated and request.user.is_parent_role %}{% url 'portal:parent_space' %}{% elif request.user.is_authenticated and request.user.is_trainer_role %}{% url 'portal:trainer_space' %}{% else %}{% url 'portal:dashboard' %}{% endif %}" style="display: inline-flex; align-items: center; text-decoration: none;">
+                    <img src="{% static 'img/logo.png' %}" alt="Logo Genius Chess Academy" class="brand-logo-img">
+                </a>
+                <div class="brand-titles">
+                    <h1>{% trans "app_name" %}</h1>
+                    <span>{% trans "app_tagline" %}</span>
+                </div>
+            </div>
+
+            <!-- Navbar Controls: User + Device Switcher + Language Switcher + Hamburger -->
+            <div class="navbar-controls">
+                <div class="user-auth-pill">
+                    {% if request.user.is_authenticated %}
+                        <span class="user-name-badge" title="{{ request.user.username }}">
+                            👑 {{ request.user.username }}
+                        </span>
+                        <a href="{% url 'portal:logout' %}" class="btn btn-secondary btn-sm" title="{% trans 'auth.logout_btn' %}">
+                            🚪 <span class="btn-text">{% trans "auth.logout_btn" %}</span>
+                        </a>
+                    {% else %}
+                        <a href="{% url 'portal:login' %}" class="btn btn-secondary btn-sm">
+                            🔒 <span class="btn-text">{% trans "auth.login_btn" %}</span>
+                        </a>
+                    {% endif %}
+                </div>
+
+                <!-- Device Display Mode Switcher (PC / Smartphone / Auto) -->
+                <div class="device-switcher-widget" id="gcaDeviceSwitcher" role="group" aria-label="{% trans 'device.title' %}">
+                    <a href="{% url 'portal:set_device_mode' 'pc' %}" 
+                       class="device-btn {% if CURRENT_DEVICE_MODE == 'pc' %}active{% endif %}" 
+                       data-mode="pc" 
+                       title="{% trans 'device.pc_title' %}">
+                        <span class="device-icon">💻</span>
+                        <span class="device-label">{% trans "device.pc" %}</span>
+                    </a>
+                    <a href="{% url 'portal:set_device_mode' 'mobile' %}" 
+                       class="device-btn {% if CURRENT_DEVICE_MODE == 'mobile' %}active{% endif %}" 
+                       data-mode="mobile" 
+                       title="{% trans 'device.mobile_title' %}">
+                        <span class="device-icon">📱</span>
+                        <span class="device-label">{% trans "device.mobile" %}</span>
+                    </a>
+                    <a href="{% url 'portal:set_device_mode' 'auto' %}" 
+                       class="device-btn {% if CURRENT_DEVICE_MODE == 'auto' %}active{% endif %}" 
+                       data-mode="auto" 
+                       title="{% trans 'device.auto_title' %}">
+                        <span class="device-icon">🔄</span>
+                        <span class="device-label">{% trans "device.auto" %}</span>
+                    </a>
+                </div>
+
+                <!-- Language Selector Widget -->
+                <div class="lang-switcher-widget">
+                    <a href="{% url 'portal:set_language' 'fr' %}" 
+                       class="lang-btn {% if CURRENT_LANG == 'fr' %}active{% endif %}" 
+                       title="Passer en Français">
+                        <span>🇫🇷</span> <span class="lang-text">FR</span>
+                    </a>
+                    <a href="{% url 'portal:set_language' 'ar' %}" 
+                       class="lang-btn {% if CURRENT_LANG == 'ar' %}active{% endif %}" 
+                       title="التحويل إلى العربية">
+                        <span>🇲🇦</span> <span class="lang-text">AR</span>
+                    </a>
+                </div>
+
+                <!-- Mobile Hamburger Toggle Button -->
+                <button type="button" class="mobile-nav-toggle" id="gcaMobileNavToggle" aria-label="Menu" aria-expanded="false">
+                    <span class="bar"></span>
+                    <span class="bar"></span>
+                    <span class="bar"></span>
+                </button>
             </div>
         </div>
 
@@ -80,7 +146,7 @@
                         <a href="{% url 'portal:attendance_list' %}">📋 {% if CURRENT_LANG == 'ar' %}الحضور والغياب{% else %}Présences{% endif %}</a>
                     </li>
                     <li class="nav-item {% if request.resolver_match.url_name == 'quick_scan' or request.resolver_match.url_name == 'quick_scan_alt' %}active{% endif %}">
-                        <a href="{% url 'portal:quick_scan' %}" style="display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 700; color: #2563EB !important; background: rgba(37, 99, 235, 0.08); border-radius: var(--radius-sm); padding: 0.35rem 0.65rem;">
+                        <a href="{% url 'portal:quick_scan' %}" class="nav-scanner-pill">
                             📷 <span>{% if CURRENT_LANG == 'ar' %}مسح الحضور{% else %}Scanner{% endif %}</span>
                         </a>
                     </li>
@@ -92,7 +158,7 @@
                     </li>
                 {% elif request.user.is_authenticated and request.user.is_trainer_role %}
                     <li class="nav-item {% if request.resolver_match.url_name == 'quick_scan' or request.resolver_match.url_name == 'quick_scan_alt' %}active{% endif %}">
-                        <a href="{% url 'portal:quick_scan' %}" style="display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 700; color: #2563EB !important; background: rgba(37, 99, 235, 0.08); border-radius: var(--radius-sm); padding: 0.35rem 0.65rem;">
+                        <a href="{% url 'portal:quick_scan' %}" class="nav-scanner-pill">
                             📷 <span>{% if CURRENT_LANG == 'ar' %}مسح الحضور{% else %}Scanner{% endif %}</span>
                         </a>
                     </li>
@@ -113,72 +179,6 @@
                 {% endif %}
             </ul>
         </nav>
-
-        <!-- Navbar Controls: User + Device Switcher + Language Switcher + Hamburger -->
-        <div class="navbar-controls">
-
-            <!-- User Auth & Session Status -->
-            <div class="user-auth-pill">
-                {% if request.user.is_authenticated %}
-                    <span class="user-name-badge" title="{{ request.user.username }}">
-                        👑 {{ request.user.username }}
-                    </span>
-                    <a href="{% url 'portal:logout' %}" class="btn btn-secondary btn-sm" title="{% trans 'auth.logout_btn' %}">
-                        🚪 <span class="btn-text">{% trans "auth.logout_btn" %}</span>
-                    </a>
-                {% else %}
-                    <a href="{% url 'portal:login' %}" class="btn btn-secondary btn-sm">
-                        🔒 <span class="btn-text">{% trans "auth.login_btn" %}</span>
-                    </a>
-                {% endif %}
-            </div>
-
-            <!-- Device Display Mode Switcher (PC / Smartphone / Auto) -->
-            <div class="device-switcher-widget" id="gcaDeviceSwitcher" role="group" aria-label="{% trans 'device.title' %}">
-                <a href="{% url 'portal:set_device_mode' 'pc' %}" 
-                   class="device-btn {% if CURRENT_DEVICE_MODE == 'pc' %}active{% endif %}" 
-                   data-mode="pc" 
-                   title="{% trans 'device.pc_title' %}">
-                    <span class="device-icon">💻</span>
-                    <span class="device-label">{% trans "device.pc" %}</span>
-                </a>
-                <a href="{% url 'portal:set_device_mode' 'mobile' %}" 
-                   class="device-btn {% if CURRENT_DEVICE_MODE == 'mobile' %}active{% endif %}" 
-                   data-mode="mobile" 
-                   title="{% trans 'device.mobile_title' %}">
-                    <span class="device-icon">📱</span>
-                    <span class="device-label">{% trans "device.mobile" %}</span>
-                </a>
-                <a href="{% url 'portal:set_device_mode' 'auto' %}" 
-                   class="device-btn {% if CURRENT_DEVICE_MODE == 'auto' %}active{% endif %}" 
-                   data-mode="auto" 
-                   title="{% trans 'device.auto_title' %}">
-                    <span class="device-icon">🔄</span>
-                    <span class="device-label">{% trans "device.auto" %}</span>
-                </a>
-            </div>
-
-            <!-- 47.1 Language Selector Widget -->
-            <div class="lang-switcher-widget">
-                <a href="{% url 'portal:set_language' 'fr' %}" 
-                   class="lang-btn {% if CURRENT_LANG == 'fr' %}active{% endif %}" 
-                   title="Passer en Français">
-                    <span>🇫🇷</span> <span class="lang-text">Français</span>
-                </a>
-                <a href="{% url 'portal:set_language' 'ar' %}" 
-                   class="lang-btn {% if CURRENT_LANG == 'ar' %}active{% endif %}" 
-                   title="التحويل إلى العربية">
-                    <span>🇲🇦</span> <span class="lang-text">العربية</span>
-                </a>
-            </div>
-
-            <!-- Mobile Hamburger Toggle Button -->
-            <button type="button" class="mobile-nav-toggle" id="gcaMobileNavToggle" aria-label="Menu" aria-expanded="false">
-                <span class="bar"></span>
-                <span class="bar"></span>
-                <span class="bar"></span>
-            </button>
-        </div>
     </header>
 
     <!-- Main Content Area -->
