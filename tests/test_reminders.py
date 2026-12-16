@@ -308,3 +308,50 @@ def test_watchdog_aborts_cleanly_when_gateway_down(monkeypatch):
     assert WhatsAppDispatchLog.objects.count() == before_count
 
 
+@pytest.mark.django_db
+def test_whatsapp_live_monitoring_view(monkeypatch):
+    from datetime import date
+    from django.test import Client
+    from django.urls import reverse
+    from academy.models import User, Student, Parent, WhatsAppDispatchLog
+
+    admin = User.objects.create_superuser(username='admin_live_wa', password='pwd', role='admin')
+    parent = Parent.objects.create(full_name_fr='Parent Live', full_name_ar='ولي مباشر', phone='0600001122')
+    student = Student.objects.create(
+        registration_number='GCA-WA01',
+        first_name_fr='Lina',
+        last_name_fr='Live',
+        first_name_ar='لينا',
+        last_name_ar='مباشر',
+        parent=parent,
+        active=True,
+    )
+    today = date.today()
+    WhatsAppDispatchLog.objects.create(
+        student=student,
+        parent=parent,
+        phone='212600001122',
+        target_date=today,
+        message_text='Rappel test',
+        status='failed',
+        attempt_count=3,
+        last_error='Timeout test',
+    )
+
+    monkeypatch.setattr(
+        'academy.whatsapp_watchdog.check_waha_health',
+        lambda: {'healthy': True, 'provider': 'waha', 'status': 'WORKING', 'detail': 'OK'}
+    )
+
+    client = Client()
+    client.force_login(admin)
+    resp = client.get(reverse('portal:whatsapp_reminders'))
+    assert resp.status_code == 200
+    html = resp.content.decode('utf-8')
+    assert 'liveWhatsAppLogsCard' in html
+    assert 'Lina Live' in html
+    assert 'Timeout test' in html
+    assert 'retry_failed' in html
+
+
+

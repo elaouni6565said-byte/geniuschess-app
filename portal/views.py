@@ -3355,6 +3355,23 @@ def whatsapp_reminders_view(request):
             )
             return redirect(f"{request.path}?date={target_date.strftime('%Y-%m-%d')}")
 
+        elif action == 'retry_failed':
+            from academy.models import WhatsAppDispatchLog
+            from academy.whatsapp_watchdog import run_reminders_watchdog_loop
+            WhatsAppDispatchLog.objects.filter(
+                target_date=target_date,
+                status='failed',
+            ).update(status='retrying', attempt_count=0)
+            res = run_reminders_watchdog_loop(target_date)
+            w_status = res['waha_initial_health'].get('status', 'OK') if res['waha_initial_health'] else 'OK'
+            messages.info(
+                request,
+                f"♻️ Ré-essai exécuté : {res['newly_sent']} envoyé(s), {res['failed_attempts']} en attente, Passerelle : {w_status}."
+                if lang == 'fr' else
+                f"♻️ تمت إعادة المحاولة: تم إرسال {res['newly_sent']} رسالة، بوابة الواتساب: {w_status}."
+            )
+            return redirect(f"{request.path}?date={target_date.strftime('%Y-%m-%d')}")
+
     reminders = get_daily_sessions_reminders(target_date)
     day_name = ARABIC_DAYS.get(target_date.weekday(), '') if lang == 'ar' else FRENCH_DAYS.get(target_date.weekday(), '')
     day_cancelled = is_day_cancelled(target_date)
@@ -3367,6 +3384,16 @@ def whatsapp_reminders_view(request):
         except Exception:
             waha_health = None
 
+    from academy.models import WhatsAppDispatchLog
+    dispatch_logs = list(
+        WhatsAppDispatchLog.objects.filter(target_date=target_date)
+        .select_related('student', 'parent', 'session_schedule__group')
+        .order_by('-updated_at', '-created_at')
+    )
+    log_sent_count = sum(1 for lg in dispatch_logs if lg.status == 'sent')
+    log_retrying_count = sum(1 for lg in dispatch_logs if lg.status in ('retrying', 'pending'))
+    log_failed_count = sum(1 for lg in dispatch_logs if lg.status == 'failed')
+
     context = {
         'target_date': target_date,
         'day_name': day_name,
@@ -3378,6 +3405,11 @@ def whatsapp_reminders_view(request):
         'has_gateway': has_gateway,
         'waha_health': waha_health,
         'day_cancelled': day_cancelled,
+        'dispatch_logs': dispatch_logs,
+        'log_sent_count': log_sent_count,
+        'log_retrying_count': log_retrying_count,
+        'log_failed_count': log_failed_count,
+        'log_total_count': len(dispatch_logs),
     }
     return render(request, 'portal/whatsapp_reminders.html', context)
 

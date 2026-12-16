@@ -24,33 +24,49 @@
 
 <!-- BANNER STATUT DE LA PASSERELLE WHATSAPP -->
 {% if has_gateway %}
-<div class="card" style="background: linear-gradient(135deg, #F0FDF4 0%, #DCFCE7 100%); border: 1px solid #86EFAC; margin-bottom: 1.75rem; padding: 1.25rem 1.5rem;">
+<div class="card" style="background: {% if waha_health and not waha_health.healthy %}linear-gradient(135deg, #FEF2F2 0%, #FEE2E2 100%){% else %}linear-gradient(135deg, #F0FDF4 0%, #DCFCE7 100%){% endif %}; border: 1px solid {% if waha_health and not waha_health.healthy %}#FCA5A5{% else %}#86EFAC{% endif %}; margin-bottom: 1.25rem; padding: 1.25rem 1.5rem;">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
         <div style="display: flex; align-items: center; gap: 1rem;">
-            <div style="width: 48px; height: 48px; border-radius: 50%; background: #22C55E; color: white; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0; box-shadow: 0 4px 6px -1px rgba(34, 197, 94, 0.3);">
-                ⚡
+            <div style="width: 48px; height: 48px; border-radius: 50%; background: {% if waha_health and not waha_health.healthy %}#DC2626{% else %}#22C55E{% endif %}; color: white; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.15);">
+                {% if waha_health and not waha_health.healthy %}⚠️{% else %}⚡{% endif %}
             </div>
             <div>
-                <h4 style="color: #166534; font-size: 1.05rem; margin-bottom: 0.2rem;">
-                    {% if CURRENT_LANG == 'ar' %}
-                        🟢 بوابة واتساب API متصلة — الإرسال التلقائي مفعّل
+                <h4 style="color: {% if waha_health and not waha_health.healthy %}#991B1B{% else %}#166534{% endif %}; font-size: 1.05rem; margin-bottom: 0.2rem;">
+                    {% if waha_health and not waha_health.healthy %}
+                        {% if CURRENT_LANG == 'ar' %}
+                            🔴 بوابة واتساب غير متصلة حالياً — يرجى الفحص أو الإصلاح
+                        {% else %}
+                            🔴 Passerelle WhatsApp Hors Ligne — Intervention ou Réparation requise
+                        {% endif %}
                     {% else %}
-                        🟢 Passerelle WhatsApp API Connectée — Envoi Automatique Actif
+                        {% if CURRENT_LANG == 'ar' %}
+                            🟢 بوابة واتساب API متصلة — الإرسال التلقائي مفعّل
+                        {% else %}
+                            🟢 Passerelle WhatsApp API Connectée — Envoi Automatique Actif
+                        {% endif %}
                     {% endif %}
                 </h4>
-                <p style="font-size: 0.85rem; color: #15803D; margin: 0;">
-                    {% if CURRENT_LANG == 'ar' %}
-                        النظام جاهز لإرسال رسائل الواتساب الفعلية إلى هواتف أولياء الأمور تلقائياً مع مراقبة ذاتية مستمرة.
+                <p style="font-size: 0.85rem; color: {% if waha_health and not waha_health.healthy %}#B91C1C{% else %}#15803D{% endif %}; margin: 0;">
+                    {% if waha_health and not waha_health.healthy %}
+                        {% if CURRENT_LANG == 'ar' %}
+                            اضغط على «فحص وإصلاح المراقبة» لإعادة تشغيل البوابة وإرسال الرسائل المعلقة.
+                        {% else %}
+                            Cliquez sur « Contrôle & Auto-Réparation » pour relancer la passerelle et expédier les messages en attente.
+                        {% endif %}
                     {% else %}
-                        Le serveur est configuré pour transmettre directement les messages WhatsApp avec surveillance et auto-réparation active.
+                        {% if CURRENT_LANG == 'ar' %}
+                            النظام جاهز لإرسال رسائل الواتساب الفعلية إلى هواتف أولياء الأمور تلقائياً مع مراقبة ذاتية مستمرة.
+                        {% else %}
+                            Le serveur est configuré pour transmettre directement les messages WhatsApp avec surveillance et auto-réparation active.
+                        {% endif %}
                     {% endif %}
                 </p>
                 {% if waha_health %}
                 <div style="margin-top: 0.35rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
                     <span class="badge" style="background: {% if waha_health.healthy %}#DCFCE7; color: #166534; border: 1px solid #86EFAC;{% else %}#FEE2E2; color: #991B1B; border: 1px solid #FCA5A5;{% endif %} font-weight: 700; font-size: 0.78rem;">
-                        WAHA : {{ waha_health.status }}
+                        {% if waha_health.healthy %}🟢{% else %}🔴{% endif %} {{ waha_health.status }}
                     </span>
-                    <span style="font-size: 0.75rem; color: #166534;">
+                    <span style="font-size: 0.75rem; color: {% if waha_health.healthy %}#166534{% else %}#991B1B{% endif %};">
                         🛡️ {{ waha_health.detail }}
                     </span>
                 </div>
@@ -60,6 +76,9 @@
 
         <form method="POST" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
             {% csrf_token %}
+            <a href="{{ request.path }}?date={{ target_date|date:'Y-m-d' }}" class="btn btn-outline" style="background: white; border-color: #CBD5E1; color: #334155; font-weight: 600;">
+                🔄 {% if CURRENT_LANG == 'ar' %}تحديث{% else %}Actualiser{% endif %}
+            </a>
             <button type="submit" name="action" value="run_watchdog" class="btn btn-secondary" style="background: #0284C7; border-color: #0284C7; color: white; white-space: nowrap;">
                 🛡️ {% if CURRENT_LANG == 'ar' %}فحص وإصلاح المراقبة (Watchdog){% else %}Contrôle & Auto-Réparation{% endif %}
             </button>
@@ -419,6 +438,99 @@
             </tbody>
         </table>
     </div>
+</div>
+
+<!-- JOURNAL EN DIRECT DES ENVOIS WHATSAPP (WhatsAppDispatchLog) -->
+<div class="card" style="margin-top: 1.5rem; border-top: 3px solid #0284C7;" id="liveWhatsAppLogsCard">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+            <h3 class="card-title" style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                📡 {% if CURRENT_LANG == 'ar' %}سجل إرسال الواتساب المباشر ليوم {{ target_date|date:"d/m/Y" }}{% else %}Journal des envois WhatsApp en direct ({{ target_date|date:"d/m/Y" }}){% endif %}
+            </h3>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem;">
+                <span class="badge" style="background: #DCFCE7; color: #166534; border: 1px solid #86EFAC; font-weight: 700;">
+                    🟢 {% if CURRENT_LANG == 'ar' %}تم الإرسال{% else %}Envoyés{% endif %} : {{ log_sent_count }}
+                </span>
+                <span class="badge" style="background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; font-weight: 700;">
+                    ⏳ {% if CURRENT_LANG == 'ar' %}قيد المحاولة{% else %}En attente / Ré-essai{% endif %} : {{ log_retrying_count }}
+                </span>
+                <span class="badge" style="background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; font-weight: 700;">
+                    🔴 {% if CURRENT_LANG == 'ar' %}فشل{% else %}Échecs{% endif %} : {{ log_failed_count }}
+                </span>
+                <span class="badge" style="background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; font-weight: 700;">
+                    📋 {% if CURRENT_LANG == 'ar' %}المجموع{% else %}Total{% endif %} : {{ log_total_count }}
+                </span>
+            </div>
+        </div>
+        {% if log_failed_count > 0 %}
+        <form method="POST" style="margin: 0;">
+            {% csrf_token %}
+            <button type="submit" name="action" value="retry_failed" class="btn btn-sm" style="background: #D97706; color: white; font-weight: 700; border: none;">
+                ♻️ {% if CURRENT_LANG == 'ar' %}إعادة محاولة الرسائل الفاشلة{% else %}Réessayer les échecs ({{ log_failed_count }}){% endif %}
+            </button>
+        </form>
+        {% endif %}
+    </div>
+
+    {% if dispatch_logs %}
+    <div style="overflow-x: auto;">
+        <table class="data-table" style="width: 100%; font-size: 0.85rem;">
+            <thead>
+                <tr>
+                    <th>{% if CURRENT_LANG == 'ar' %}التلميذ{% else %}Élève{% endif %}</th>
+                    <th>{% if CURRENT_LANG == 'ar' %}الهاتف{% else %}Téléphone{% endif %}</th>
+                    <th>{% if CURRENT_LANG == 'ar' %}الحصة{% else %}Séance / Type{% endif %}</th>
+                    <th>{% if CURRENT_LANG == 'ar' %}الحالة{% else %}Statut{% endif %}</th>
+                    <th>{% if CURRENT_LANG == 'ar' %}المحاولات{% else %}Essais{% endif %}</th>
+                    <th>{% if CURRENT_LANG == 'ar' %}وقت الإرسال{% else %}Heure d'envoi{% endif %}</th>
+                    <th>{% if CURRENT_LANG == 'ar' %}ملاحظة / خطأ{% else %}Détail / Erreur{% endif %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lg in dispatch_logs %}
+                <tr>
+                    <td style="font-weight: 700; color: #1E293B;">
+                        {% if lg.student %}{{ lg.student|trans_field:CURRENT_LANG }}{% else %}—{% endif %}
+                    </td>
+                    <td dir="ltr" style="font-family: monospace;">{{ lg.phone }}</td>
+                    <td>
+                        {% if lg.session_schedule and lg.session_schedule.group %}
+                            {{ lg.session_schedule.group|trans_field:CURRENT_LANG }}
+                            <span style="color: #64748B;">({{ lg.session_schedule.start_time|time:"H:i" }})</span>
+                        {% else %}
+                            {{ lg.get_message_type_display }}
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if lg.status == 'sent' %}
+                            <span class="badge" style="background: #DCFCE7; color: #166534; font-weight: 700;">🟢 Envoyé</span>
+                        {% elif lg.status == 'failed' %}
+                            <span class="badge" style="background: #FEE2E2; color: #991B1B; font-weight: 700;">🔴 Échec</span>
+                        {% else %}
+                            <span class="badge" style="background: #FEF3C7; color: #92400E; font-weight: 700;">⏳ {{ lg.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align: center; font-weight: 600;">{{ lg.attempt_count }}</td>
+                    <td dir="ltr" style="color: #475569;">
+                        {% if lg.sent_at %}{{ lg.sent_at|date:"H:i:s" }}{% else %}—{% endif %}
+                    </td>
+                    <td style="color: {% if lg.last_error %}#B91C1C{% else %}#64748B{% endif %}; max-width: 260px; word-break: break-word;">
+                        {{ lg.last_error|default:"OK"|truncatechars:120 }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div style="padding: 1.5rem; text-align: center; color: #64748B; font-size: 0.9rem;">
+        {% if CURRENT_LANG == 'ar' %}
+            لا توجد أي عمليات إرسال مسجلة لهذا اليوم بعد.
+        {% else %}
+            Aucun envoi WhatsApp journalisé pour cette date pour le moment.
+        {% endif %}
+    </div>
+    {% endif %}
 </div>
 
 <!-- SCRIPTS INTERACTIFS : GESTION DE LA FILE D'ATTENTE WHATSAPP ET MÉMORISATION DES ENVOIS -->
