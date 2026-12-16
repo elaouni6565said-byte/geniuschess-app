@@ -111,7 +111,7 @@ def export_students_to_excel(students_queryset, lang="fr"):
         title_text = "GENIUS CHESS ACADEMY - جمعية الشطرنج القاسمي - لائحة جميع التلاميذ المسجلين 2026"
         headers = [
             "رقم التسجيل", "الاسم بالعربية", "الاسم بالفرنسية", "تاريخ الازدياد",
-            "الأنشطة المستفاد منها", "عدد الأنشطة", "المجموعة / المجموعات", "ولي الأمر", "الهاتف", "البريد الإلكتروني", "الحالة"
+            "عدد الأنشطة", "المجموعة / المجموعات", "البريد الإلكتروني", "الحالة"
         ]
     elif lang == "bilingual":
         ws.title = "Élèves - التلاميذ"
@@ -120,7 +120,7 @@ def export_students_to_excel(students_queryset, lang="fr"):
         title_text = "GENIUS CHESS ACADEMY - جمعية الشطرنج القاسمي - Liste Complète des Élèves / لائحة التلاميذ 2026"
         headers = [
             "Matricule / التسجيل", "Nom (FR)", "الاسم (AR)", "Date Naissance",
-            "Activités / الأنشطة", "Nb Activités / عدد الأنشطة", "Groupe(s) / المجموعات", "Parent / ولي الأمر", "Tél / الهاتف", "Email", "Statut / الحالة"
+            "Nb Activités / عدد الأنشطة", "Groupe(s) / المجموعات", "Email", "Statut / الحالة"
         ]
     else: # fr
         ws.title = "Liste des Élèves"
@@ -129,7 +129,7 @@ def export_students_to_excel(students_queryset, lang="fr"):
         title_text = "GENIUS CHESS ACADEMY - جمعية الشطرنج القاسمي - Liste Complète des Élèves Inscrits 2026"
         headers = [
             "Matricule", "Nom (Français)", "Nom (Arabe)", "Date de Naissance",
-            "Activités Suivies", "Nombre d'activités", "Groupe(s)", "Parent / Tuteur", "Téléphone", "Email", "Statut"
+            "Nombre d'activités", "Groupe(s)", "Email", "Statut"
         ]
 
     # Sanitize and deduplicate headers
@@ -159,9 +159,7 @@ def export_students_to_excel(students_queryset, lang="fr"):
     row_idx = 4
     for st in students_list:
         ws.row_dimensions[row_idx].height = 22
-        activities_str, nb_activities, group_str = get_student_activities_and_count(st, lang=lang)
-        parent_str = st.parent.get_name(lang) if st.parent else "-"
-        phone_str = st.parent.phone if st.parent else "-"
+        _, nb_activities, group_str = get_student_activities_and_count(st, lang=lang)
         email_str = st.parent.email if (st.parent and st.parent.email) else "-"
         birth_str = st.birth_date.strftime("%d/%m/%Y") if st.birth_date else "-"
         status_str = "Actif / نشط" if st.active else "Inactif / غير نشط"
@@ -171,11 +169,8 @@ def export_students_to_excel(students_queryset, lang="fr"):
             f"{st.first_name_ar} {st.last_name_ar}".strip(),
             f"{st.first_name_fr} {st.last_name_fr}".strip(),
             birth_str,
-            activities_str,
             nb_activities,
             group_str,
-            parent_str,
-            phone_str,
             email_str,
             status_str,
         ]
@@ -190,7 +185,7 @@ def export_students_to_excel(students_queryset, lang="fr"):
             cell.value = val
             cell.font = DATA_FONT
             cell.border = BORDER_THIN
-            if col_num == 6:
+            if col_num == 5:
                 cell.alignment = Alignment(horizontal="center", vertical="center")
                 cell.font = BOLD_DATA_FONT
             else:
@@ -241,11 +236,11 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
         title_text = "GENIUS CHESS ACADEMY - جمعية الشطرنج القاسمي - قائمة المقبوضات والأداءات المؤداة 2026"
         headers_paid = [
             "رقم الإيصال", "تاريخ الأداء", "الشهر المؤدى عنه", "رقم التسجيل", "اسم التلميذ (بالفرنسية)", "اسم التلميذ (بالعربية)",
-            "الأنشطة المستفاد منها", "الاتفاقية / سبب التخفيض", "المبلغ المؤدى (درهم)", "عدد الأنشطة", "حصة المركز", "حصة الأستاذ"
+            "المبلغ المؤدى (درهم)", "عدد الأنشطة", "حصة المركز", "حصة الأستاذ"
         ]
         headers_unpaid = [
             "رقم الفاتورة", "تاريخ الاستحقاق", "الشهر المستحق (المعني)", "رقم التسجيل", "اسم التلميذ (بالفرنسية)", "اسم التلميذ (بالعربية)",
-            "الأنشطة المستفاد منها", "الاتفاقية / سبب التخفيض", "المبلغ المستحق (درهم)", "عدد الأنشطة", "حصة المركز المتوقعة", "حصة الأستاذ المتوقعة"
+            "المبلغ المستحق (درهم)", "عدد الأنشطة", "حصة المركز المتوقعة", "حصة الأستاذ المتوقعة"
         ]
     elif lang == "bilingual":
         ws.title = "Paiements & Impayés"
@@ -254,11 +249,11 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
         title_text = "GENIUS CHESS ACADEMY - جمعية الشطرنج القاسمي - Liste des Paiements Encaissés (Payants) 2026"
         headers_paid = [
             "N° Reçu", "Date Paiement", "Mois Concerné / الشهر المؤدى عنه", "Matricule", "Nom Élève (FR)", "Nom Élève (AR)",
-            "Activités Bénéficiées", "Motif de Réduction / Convention", "Montant Réglé (DH)", "Nombre d'activitées", "Part du centre", "Part du prof"
+            "Montant Réglé (DH)", "Nombre d'activitées", "Part du centre", "Part du prof"
         ]
         headers_unpaid = [
             "N° Facture", "Date Échéance", "Mois Concerné / الشهر المستحق", "Matricule", "Nom Élève (FR)", "Nom Élève (AR)",
-            "Activités Bénéficiées", "Motif de Réduction / Convention", "Montant Dû (DH)", "Nombre d'activitées", "Part du centre", "Part du prof"
+            "Montant Dû (DH)", "Nombre d'activitées", "Part du centre", "Part du prof"
         ]
     else: # fr
         ws.title = "Liste des Paiements"
@@ -267,11 +262,11 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
         title_text = "GENIUS CHESS ACADEMY - جمعية الشطرنج القاسمي - Liste des Paiements Encaissés (Payants) 2026"
         headers_paid = [
             "N° Reçu", "Date Paiement", "Mois Concerné (Période)", "Matricule", "Nom Élève (FR)", "Nom Élève (AR)",
-            "Activités Bénéficiées", "Motif de Réduction / Convention", "Montant Réglé (DH)", "Nombre d'activitées", "Part du centre", "Part du prof"
+            "Montant Réglé (DH)", "Nombre d'activitées", "Part du centre", "Part du prof"
         ]
         headers_unpaid = [
             "N° Facture", "Date Échéance", "Mois Concerné (Période)", "Matricule", "Nom Élève (FR)", "Nom Élève (AR)",
-            "Activités Bénéficiées", "Motif de Réduction / Convention", "Montant Dû (DH)", "Nombre d'activitées", "Part du centre", "Part du prof"
+            "Montant Dû (DH)", "Nombre d'activitées", "Part du centre", "Part du prof"
         ]
 
     # Sanitize and deduplicate headers
@@ -308,27 +303,8 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
         ws.row_dimensions[row_idx].height = 22
         st = p.student
         
-        # Récupération de toutes les activités suivies et de leur nombre
-        activities_str, nb_activities, _ = get_student_activities_and_count(st, invoice=p.invoice, lang=lang)
-        
-        # Motif de réduction le cas échéant
-        reduction_str = "-"
-        if st:
-            inv = p.invoice
-            discount_val = 0.0
-            if inv and inv.discount_amount > 0:
-                discount_val = float(inv.discount_amount)
-            elif st.has_convention:
-                _, disc, _ = st.calculate_monthly_fee()
-                discount_val = float(disc)
-
-            if st.has_convention and st.convention_name:
-                if discount_val > 0:
-                    reduction_str = f"{st.convention_name} (-{discount_val:.2f} DH)" if lang != "ar" else f"{st.convention_name} (تخفيض {discount_val:.2f} درهم)"
-                else:
-                    reduction_str = st.convention_name
-            elif discount_val > 0:
-                reduction_str = f"Réduction (-{discount_val:.2f} DH)" if lang != "ar" else f"تخفيض ({discount_val:.2f} درهم)"
+        # Récupération du nombre d'activités suivies
+        _, nb_activities, _ = get_student_activities_and_count(st, invoice=p.invoice, lang=lang)
 
         amt = float(p.amount)
         part_centre, part_prof = compute_centre_and_trainer_share(amt, nb_activities)
@@ -348,8 +324,6 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
             st.registration_number if st else "-",
             f"{st.first_name_fr} {st.last_name_fr}".strip() if st else "-",
             f"{st.first_name_ar} {st.last_name_ar}".strip() if st else "-",
-            activities_str,
-            reduction_str,
             amt,
             nb_activities,
             part_centre,
@@ -364,11 +338,11 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
             cell.value = val
             cell.font = DATA_FONT
             cell.border = BORDER_THIN
-            if col_num in (9, 11, 12):
+            if col_num in (7, 9, 10):
                 cell.alignment = Alignment(horizontal="right", vertical="center")
                 cell.number_format = '#,##0.00 "DH"'
                 cell.font = BOLD_DATA_FONT
-            elif col_num == 10:
+            elif col_num == 8:
                 cell.alignment = Alignment(horizontal="center", vertical="center")
             else:
                 cell.alignment = align_data
@@ -376,8 +350,8 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
 
     # Total Payants Row
     ws.row_dimensions[row_idx].height = 28
-    ws.merge_cells(start_row=row_idx, start_column=1, end_row=row_idx, end_column=8)
-    for c in range(1, 9):
+    ws.merge_cells(start_row=row_idx, start_column=1, end_row=row_idx, end_column=6)
+    for c in range(1, 7):
         ws.cell(row=row_idx, column=c).border = BORDER_TOTAL
         ws.cell(row=row_idx, column=c).fill = TOTAL_FILL
 
@@ -387,7 +361,7 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
     tot_label.alignment = Alignment(horizontal="right" if lang != "ar" else "left", vertical="center")
 
     # Montant total réglé
-    tot_val = ws.cell(row=row_idx, column=9)
+    tot_val = ws.cell(row=row_idx, column=7)
     tot_val.value = total_amount
     tot_val.font = TOTAL_FONT
     tot_val.fill = TOTAL_FILL
@@ -395,13 +369,13 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
     tot_val.number_format = '#,##0.00 "DH"'
     tot_val.border = BORDER_TOTAL
 
-    # Col 10 (nb_activités totalisé ou vide)
-    c10 = ws.cell(row=row_idx, column=10)
-    c10.fill = TOTAL_FILL
-    c10.border = BORDER_TOTAL
+    # Col 8 (nb_activités vide)
+    c8 = ws.cell(row=row_idx, column=8)
+    c8.fill = TOTAL_FILL
+    c8.border = BORDER_TOTAL
 
     # Total Part Centre
-    tot_c = ws.cell(row=row_idx, column=11)
+    tot_c = ws.cell(row=row_idx, column=9)
     tot_c.value = total_centre
     tot_c.font = TOTAL_FONT
     tot_c.fill = TOTAL_FILL
@@ -410,7 +384,7 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
     tot_c.border = BORDER_TOTAL
 
     # Total Part Prof
-    tot_p = ws.cell(row=row_idx, column=12)
+    tot_p = ws.cell(row=row_idx, column=10)
     tot_p.value = total_prof
     tot_p.font = TOTAL_FONT
     tot_p.fill = TOTAL_FILL
@@ -459,24 +433,8 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
             ws.row_dimensions[row_idx].height = 22
             st = inv.student
             
-            # Récupération de toutes les activités suivies et de leur nombre
-            activities_str, nb_activities, _ = get_student_activities_and_count(st, invoice=inv, lang=lang)
-
-            # Motif de réduction le cas échéant
-            reduction_str = "-"
-            if st:
-                discount_val = float(inv.discount_amount) if inv.discount_amount > 0 else 0.0
-                if discount_val == 0.0 and st.has_convention:
-                    _, disc, _ = st.calculate_monthly_fee()
-                    discount_val = float(disc)
-
-                if st.has_convention and st.convention_name:
-                    if discount_val > 0:
-                        reduction_str = f"{st.convention_name} (-{discount_val:.2f} DH)" if lang != "ar" else f"{st.convention_name} (تخفيض {discount_val:.2f} درهم)"
-                    else:
-                        reduction_str = st.convention_name
-                elif discount_val > 0:
-                    reduction_str = f"Réduction (-{discount_val:.2f} DH)" if lang != "ar" else f"تخفيض ({discount_val:.2f} درهم)"
+            # Récupération du nombre d'activités suivies
+            _, nb_activities, _ = get_student_activities_and_count(st, invoice=inv, lang=lang)
 
             balance = float(inv.get_balance())
             part_centre, part_prof = compute_centre_and_trainer_share(balance, nb_activities)
@@ -496,8 +454,6 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
                 st.registration_number if st else "-",
                 f"{st.first_name_fr} {st.last_name_fr}".strip() if st else "-",
                 f"{st.first_name_ar} {st.last_name_ar}".strip() if st else "-",
-                activities_str,
-                reduction_str,
                 balance,
                 nb_activities,
                 part_centre,
@@ -512,14 +468,14 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
                 cell.value = val
                 cell.font = DATA_FONT
                 cell.border = BORDER_THIN
-                if col_num in (9, 11, 12):
+                if col_num in (7, 9, 10):
                     cell.alignment = Alignment(horizontal="right", vertical="center")
                     cell.number_format = '#,##0.00 "DH"'
-                    if col_num == 9:
+                    if col_num == 7:
                         cell.font = Font(name="Segoe UI", size=10, bold=True, color="991B1B")
                     else:
                         cell.font = BOLD_DATA_FONT
-                elif col_num == 10:
+                elif col_num == 8:
                     cell.alignment = Alignment(horizontal="center", vertical="center")
                 else:
                     cell.alignment = align_data
@@ -527,8 +483,8 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
 
         # Ligne de Total des Impayés
         ws.row_dimensions[row_idx].height = 28
-        ws.merge_cells(start_row=row_idx, start_column=1, end_row=row_idx, end_column=8)
-        for c in range(1, 9):
+        ws.merge_cells(start_row=row_idx, start_column=1, end_row=row_idx, end_column=6)
+        for c in range(1, 7):
             ws.cell(row=row_idx, column=c).border = BORDER_TOTAL
             ws.cell(row=row_idx, column=c).fill = UNPAID_TOTAL_FILL
 
@@ -538,7 +494,7 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
         tot_unpaid_label.alignment = Alignment(horizontal="right" if lang != "ar" else "left", vertical="center")
 
         # Montant total impayé
-        tot_u_val = ws.cell(row=row_idx, column=9)
+        tot_u_val = ws.cell(row=row_idx, column=7)
         tot_u_val.value = total_unpaid_amount
         tot_u_val.font = TOTAL_RED_FONT
         tot_u_val.fill = UNPAID_TOTAL_FILL
@@ -546,13 +502,13 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
         tot_u_val.number_format = '#,##0.00 "DH"'
         tot_u_val.border = BORDER_TOTAL
 
-        # Col 10
-        c10_u = ws.cell(row=row_idx, column=10)
-        c10_u.fill = UNPAID_TOTAL_FILL
-        c10_u.border = BORDER_TOTAL
+        # Col 8
+        c8_u = ws.cell(row=row_idx, column=8)
+        c8_u.fill = UNPAID_TOTAL_FILL
+        c8_u.border = BORDER_TOTAL
 
         # Part Centre Impayée
-        tot_uc = ws.cell(row=row_idx, column=11)
+        tot_uc = ws.cell(row=row_idx, column=9)
         tot_uc.value = total_unpaid_centre
         tot_uc.font = BOLD_DATA_FONT
         tot_uc.fill = UNPAID_TOTAL_FILL
@@ -561,7 +517,7 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
         tot_uc.border = BORDER_TOTAL
 
         # Part Prof Impayée
-        tot_up = ws.cell(row=row_idx, column=12)
+        tot_up = ws.cell(row=row_idx, column=10)
         tot_up.value = total_unpaid_prof
         tot_up.font = BOLD_DATA_FONT
         tot_up.fill = UNPAID_TOTAL_FILL
@@ -595,8 +551,8 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
 
         # Ligne Total Général
         ws.row_dimensions[row_idx].height = 30
-        ws.merge_cells(start_row=row_idx, start_column=1, end_row=row_idx, end_column=8)
-        for c in range(1, 9):
+        ws.merge_cells(start_row=row_idx, start_column=1, end_row=row_idx, end_column=6)
+        for c in range(1, 7):
             ws.cell(row=row_idx, column=c).border = BORDER_TOTAL
             ws.cell(row=row_idx, column=c).fill = PatternFill(start_color="ECFDF5", end_color="ECFDF5", fill_type="solid")
 
@@ -605,7 +561,7 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
         grand_label.font = Font(name="Segoe UI", size=11, bold=True, color="047857")
         grand_label.alignment = Alignment(horizontal="right" if lang != "ar" else "left", vertical="center")
 
-        gt_val = ws.cell(row=row_idx, column=9)
+        gt_val = ws.cell(row=row_idx, column=7)
         gt_val.value = grand_total_amount
         gt_val.font = Font(name="Segoe UI", size=11, bold=True, color="047857")
         gt_val.fill = PatternFill(start_color="ECFDF5", end_color="ECFDF5", fill_type="solid")
@@ -613,11 +569,11 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
         gt_val.number_format = '#,##0.00 "DH"'
         gt_val.border = BORDER_TOTAL
 
-        gt_c10 = ws.cell(row=row_idx, column=10)
-        gt_c10.fill = PatternFill(start_color="ECFDF5", end_color="ECFDF5", fill_type="solid")
-        gt_c10.border = BORDER_TOTAL
+        gt_c8 = ws.cell(row=row_idx, column=8)
+        gt_c8.fill = PatternFill(start_color="ECFDF5", end_color="ECFDF5", fill_type="solid")
+        gt_c8.border = BORDER_TOTAL
 
-        gt_centre = ws.cell(row=row_idx, column=11)
+        gt_centre = ws.cell(row=row_idx, column=9)
         gt_centre.value = grand_total_centre
         gt_centre.font = Font(name="Segoe UI", size=11, bold=True, color="047857")
         gt_centre.fill = PatternFill(start_color="ECFDF5", end_color="ECFDF5", fill_type="solid")
@@ -625,7 +581,7 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
         gt_centre.number_format = '#,##0.00 "DH"'
         gt_centre.border = BORDER_TOTAL
 
-        gt_prof = ws.cell(row=row_idx, column=12)
+        gt_prof = ws.cell(row=row_idx, column=10)
         gt_prof.value = grand_total_prof
         gt_prof.font = Font(name="Segoe UI", size=11, bold=True, color="047857")
         gt_prof.fill = PatternFill(start_color="ECFDF5", end_color="ECFDF5", fill_type="solid")
@@ -658,9 +614,9 @@ def export_unpaid_invoices_to_excel(invoices_queryset, lang="fr"):
         align_data = Alignment(horizontal="right", vertical="center")
         title_text = "GENIUS CHESS ACADEMY - جمعية الشطرنج القاسمي - لائحة المستحقات غير المؤداة (المتأخرات) 2026"
         headers = [
-            "رقم التسجيل", "اسم التلميذ (بالفرنسية)", "اسم التلميذ (بالعربية)", "ولي الأمر",
-            "رقم الهاتف للمتابعة", "الأنشطة المستفاد منها", "عدد الأنشطة", "الشهر المعني (المستحق)", "الاتفاقية / سبب التخفيض",
-            "الواجب الشهري (درهم)", "المبلغ المدفوع (درهم)", "الباقي المستحق (درهم)", "الحالة"
+            "رقم التسجيل", "اسم التلميذ (بالفرنسية)", "اسم التلميذ (بالعربية)",
+            "عدد الأنشطة", "الشهر المعني (المستحق)",
+            "الواجب الشهري (درهم)", "الباقي المستحق (درهم)", "الحالة"
         ]
     elif lang == "bilingual":
         ws.title = "Impayés - المتأخرات"
@@ -668,9 +624,9 @@ def export_unpaid_invoices_to_excel(invoices_queryset, lang="fr"):
         align_data = Alignment(horizontal="left", vertical="center")
         title_text = "GENIUS CHESS ACADEMY - جمعية الشطرنج القاسمي - Liste des Impayés / لائحة المستحقات غير المؤداة 2026"
         headers = [
-            "Matricule", "Élève (FR)", "الاسم (AR)", "Parent / ولي الأمر",
-            "Tél Relance", "Activités / الأنشطة", "Nb Activités / عدد الأنشطة", "Mois Concerné / الشهر المعني", "Convention / Motif Réduction",
-            "Montant Dû (DH)", "Payé (DH)", "Reste Impayé (DH)", "Statut / الحالة"
+            "Matricule", "Élève (FR)", "الاسم (AR)",
+            "Nb Activités / عدد الأنشطة", "Mois Concerné / الشهر المعني",
+            "Montant Dû (DH)", "Reste Impayé (DH)", "Statut / الحالة"
         ]
     else: # fr
         ws.title = "Liste des Impayés"
@@ -678,9 +634,9 @@ def export_unpaid_invoices_to_excel(invoices_queryset, lang="fr"):
         align_data = Alignment(horizontal="left", vertical="center")
         title_text = "GENIUS CHESS ACADEMY - جمعية الشطرنج القاسمي - Liste des Élèves Non-Payants & Impayés 2026"
         headers = [
-            "Matricule", "Nom Élève (FR)", "Nom Élève (AR)", "Parent / Tuteur",
-            "Téléphone Relance", "Activités Suivies", "Nombre d'activités", "Mois Concerné (Période)", "Convention / Motif Réduction",
-            "Montant Dû (DH)", "Déjà Versé (DH)", "Reste Impayé (DH)", "Statut"
+            "Matricule", "Nom Élève (FR)", "Nom Élève (AR)",
+            "Nombre d'activités", "Mois Concerné (Période)",
+            "Montant Dû (DH)", "Reste Impayé (DH)", "Statut"
         ]
 
     # Sanitize and deduplicate headers
@@ -715,33 +671,13 @@ def export_unpaid_invoices_to_excel(invoices_queryset, lang="fr"):
     for inv in invoices_list:
         ws.row_dimensions[row_idx].height = 22
         st = inv.student
-        activities_str, nb_activities, _ = get_student_activities_and_count(st, invoice=inv, lang=lang)
-        parent_str = st.parent.get_name(lang) if (st and st.parent) else "-"
-        phone_str = st.parent.phone if (st and st.parent) else "-"
+        _, nb_activities, _ = get_student_activities_and_count(st, invoice=inv, lang=lang)
         month_str = inv.get_period_label(lang)
 
-        # Motif de réduction le cas échéant
-        reduction_str = "-"
-        if st:
-            discount_val = float(inv.discount_amount) if inv.discount_amount > 0 else 0.0
-            if discount_val == 0.0 and st.has_convention:
-                _, disc, _ = st.calculate_monthly_fee()
-                discount_val = float(disc)
-
-            if st.has_convention and st.convention_name:
-                if discount_val > 0:
-                    reduction_str = f"{st.convention_name} (-{discount_val:.2f} DH)" if lang != "ar" else f"{st.convention_name} (تخفيض {discount_val:.2f} درهم)"
-                else:
-                    reduction_str = st.convention_name
-            elif discount_val > 0:
-                reduction_str = f"Réduction (-{discount_val:.2f} DH)" if lang != "ar" else f"تخفيض ({discount_val:.2f} درهم)"
-
         amt_due = float(inv.amount_due)
-        amt_paid = float(inv.amount_paid)
         balance = float(inv.get_balance())
 
         total_due += amt_due
-        total_paid += amt_paid
         total_balance += balance
 
         status_str = "Impayé / غير مؤدى" if inv.status == 'unpaid' else "Partiel / أداء جزئي"
@@ -750,14 +686,9 @@ def export_unpaid_invoices_to_excel(invoices_queryset, lang="fr"):
             st.registration_number if st else "-",
             f"{st.first_name_fr} {st.last_name_fr}".strip() if st else "-",
             f"{st.first_name_ar} {st.last_name_ar}".strip() if st else "-",
-            parent_str,
-            phone_str,
-            activities_str,
             nb_activities,
             month_str,
-            reduction_str,
             amt_due,
-            amt_paid,
             balance,
             status_str,
         ]
@@ -772,14 +703,14 @@ def export_unpaid_invoices_to_excel(invoices_queryset, lang="fr"):
             cell.value = val
             cell.font = DATA_FONT
             cell.border = BORDER_THIN
-            if col_num in (10, 11):
+            if col_num == 6:
                 cell.alignment = Alignment(horizontal="right", vertical="center")
                 cell.number_format = '#,##0.00 "DH"'
-            elif col_num == 12:
+            elif col_num == 7:
                 cell.alignment = Alignment(horizontal="right", vertical="center")
                 cell.number_format = '#,##0.00 "DH"'
                 cell.font = Font(name="Segoe UI", size=10, bold=True, color="991B1B")
-            elif col_num == 7:
+            elif col_num == 4:
                 cell.alignment = Alignment(horizontal="center", vertical="center")
                 cell.font = BOLD_DATA_FONT
             else:
@@ -788,7 +719,7 @@ def export_unpaid_invoices_to_excel(invoices_queryset, lang="fr"):
 
     # Total Summary Row
     ws.row_dimensions[row_idx].height = 28
-    ws.merge_cells(start_row=row_idx, start_column=1, end_row=row_idx, end_column=9)
+    ws.merge_cells(start_row=row_idx, start_column=1, end_row=row_idx, end_column=5)
     tot_label = ws.cell(row=row_idx, column=1)
     tot_label.value = "TOTAL DES IMPAYÉS RESTANTS / مجموع المتأخرات المتبقية :" if lang != "ar" else "مجموع المتأخرات المتبقية المستحقة :"
     tot_label.font = TOTAL_RED_FONT
@@ -796,11 +727,11 @@ def export_unpaid_invoices_to_excel(invoices_queryset, lang="fr"):
     tot_label.alignment = Alignment(horizontal="right" if lang != "ar" else "left", vertical="center")
     tot_label.border = BORDER_TOTAL
 
-    for c in range(1, 10):
+    for c in range(1, 6):
         ws.cell(row=row_idx, column=c).border = BORDER_TOTAL
         ws.cell(row=row_idx, column=c).fill = UNPAID_TOTAL_FILL
 
-    tot_due_cell = ws.cell(row=row_idx, column=10)
+    tot_due_cell = ws.cell(row=row_idx, column=6)
     tot_due_cell.value = total_due
     tot_due_cell.font = BOLD_DATA_FONT
     tot_due_cell.fill = UNPAID_TOTAL_FILL
@@ -808,15 +739,7 @@ def export_unpaid_invoices_to_excel(invoices_queryset, lang="fr"):
     tot_due_cell.number_format = '#,##0.00 "DH"'
     tot_due_cell.border = BORDER_TOTAL
 
-    tot_paid_cell = ws.cell(row=row_idx, column=11)
-    tot_paid_cell.value = total_paid
-    tot_paid_cell.font = BOLD_DATA_FONT
-    tot_paid_cell.fill = UNPAID_TOTAL_FILL
-    tot_paid_cell.alignment = Alignment(horizontal="right", vertical="center")
-    tot_paid_cell.number_format = '#,##0.00 "DH"'
-    tot_paid_cell.border = BORDER_TOTAL
-
-    tot_bal_cell = ws.cell(row=row_idx, column=12)
+    tot_bal_cell = ws.cell(row=row_idx, column=7)
     tot_bal_cell.value = total_balance
     tot_bal_cell.font = TOTAL_RED_FONT
     tot_bal_cell.fill = UNPAID_TOTAL_FILL
@@ -824,8 +747,8 @@ def export_unpaid_invoices_to_excel(invoices_queryset, lang="fr"):
     tot_bal_cell.number_format = '#,##0.00 "DH"'
     tot_bal_cell.border = BORDER_TOTAL
 
-    ws.cell(row=row_idx, column=13).border = BORDER_TOTAL
-    ws.cell(row=row_idx, column=13).fill = UNPAID_TOTAL_FILL
+    ws.cell(row=row_idx, column=8).border = BORDER_TOTAL
+    ws.cell(row=row_idx, column=8).fill = UNPAID_TOTAL_FILL
 
     # Système de vérification et correction automatique de la feuille (lignes et colonnes)
     audit_and_correct_worksheet(ws, candidate_header_row=3)

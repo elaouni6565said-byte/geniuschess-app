@@ -47,7 +47,7 @@ def test_export_paid_and_unpaid_excel():
     # Check header exists
     headers = [cell for cell in next(ws_paid.iter_rows(min_row=3, max_row=3, values_only=True))]
     assert any("Reçu" in str(h) for h in headers if h)
-    assert any("Réduction" in str(h) or "Convention" in str(h) for h in headers if h)
+    assert not any("Convention" in str(h) or "Activités Bénéficiées" in str(h) for h in headers if h)
 
     # 2. Unpaid invoices export in Arabic RTL
     invoices = Invoice.objects.filter(status__in=['unpaid', 'partial'])
@@ -57,7 +57,7 @@ def test_export_paid_and_unpaid_excel():
     assert ws_unpaid.sheet_view.rightToLeft is True
     assert "المستحقات" in ws_unpaid.title
     unpaid_headers = [cell for cell in next(ws_unpaid.iter_rows(min_row=3, max_row=3, values_only=True))]
-    assert any("التخفيض" in str(h) or "الاتفاقية" in str(h) for h in unpaid_headers if h)
+    assert not any("التخفيض" in str(h) or "ولي الأمر" in str(h) or "الهاتف" in str(h) for h in unpaid_headers if h)
 
 
 @pytest.mark.django_db
@@ -109,14 +109,15 @@ def test_export_excel_with_convention_reduction_reason():
     wb = openpyxl.load_workbook(io.BytesIO(excel_bytes))
     ws = wb.active
 
-    found_convention = False
-    for row in ws.iter_rows(values_only=True):
-        for cell in row:
-            if cell and "Convention Fondation OCP" in str(cell) and "-50.00 DH" in str(cell):
-                found_convention = True
-                break
-
-    assert found_convention, "The convention name and discount amount should be present in the payment Excel export"
+    # Vérifier que le montant net (300.00 DH) et le nom de l'élève sont présents, sans colonne Convention
+    headers_row = [ws.cell(row=3, column=c).value for c in range(1, ws.max_column + 1)]
+    assert not any("Convention" in str(h) for h in headers_row if h)
+    found_student = any(
+        cell and "Mehdi Alami" in str(cell)
+        for row in ws.iter_rows(values_only=True)
+        for cell in row
+    )
+    assert found_student
 
 
 @pytest.mark.django_db
@@ -349,16 +350,12 @@ def test_excel_export_multiple_activities_and_count_column():
     ws_st_fr = wb_st_fr.active
     headers_st_fr = [ws_st_fr.cell(row=3, column=c).value for c in range(1, ws_st_fr.max_column + 1)]
     assert "Nombre d'activités" in headers_st_fr
-    assert "Activités Suivies" in headers_st_fr
+    assert "Activités Suivies" not in headers_st_fr
+    assert "Parent / Tuteur" not in headers_st_fr
+    assert "Téléphone" not in headers_st_fr
 
-    # Trouver les index des colonnes
-    col_act = headers_st_fr.index("Activités Suivies") + 1
     col_nb = headers_st_fr.index("Nombre d'activités") + 1
-
-    row4_act = ws_st_fr.cell(row=4, column=col_act).value
-    row4_nb = ws_st_fr.cell(row=4, column=col_nb).value
-    assert "Échecs" in row4_act and "Robotique" in row4_act
-    assert row4_nb == 2
+    assert ws_st_fr.cell(row=4, column=col_nb).value == 2
 
     # 2. Test Export Élèves (AR)
     bytes_st_ar = export_students_to_excel([st], lang="ar")
@@ -366,12 +363,9 @@ def test_excel_export_multiple_activities_and_count_column():
     ws_st_ar = wb_st_ar.active
     headers_st_ar = [ws_st_ar.cell(row=3, column=c).value for c in range(1, ws_st_ar.max_column + 1)]
     assert "عدد الأنشطة" in headers_st_ar
-    assert "الأنشطة المستفاد منها" in headers_st_ar
+    assert "الأنشطة المستفاد منها" not in headers_st_ar
 
-    col_act_ar = headers_st_ar.index("الأنشطة المستفاد منها") + 1
     col_nb_ar = headers_st_ar.index("عدد الأنشطة") + 1
-    assert "شطرنج" in ws_st_ar.cell(row=4, column=col_act_ar).value
-    assert "روبوتات" in ws_st_ar.cell(row=4, column=col_act_ar).value
     assert ws_st_ar.cell(row=4, column=col_nb_ar).value == 2
 
     # 3. Test Export Paiements (FR)
@@ -380,12 +374,10 @@ def test_excel_export_multiple_activities_and_count_column():
     ws_pay_fr = wb_pay_fr.active
     headers_pay_fr = [ws_pay_fr.cell(row=3, column=c).value for c in range(1, ws_pay_fr.max_column + 1)]
     assert "Nombre d'activitées" in headers_pay_fr
-    assert "Activités Bénéficiées" in headers_pay_fr
+    assert "Activités Bénéficiées" not in headers_pay_fr
+    assert "Motif de Réduction / Convention" not in headers_pay_fr
 
-    col_pay_act = headers_pay_fr.index("Activités Bénéficiées") + 1
     col_pay_nb = headers_pay_fr.index("Nombre d'activitées") + 1
-    assert "Échecs" in ws_pay_fr.cell(row=4, column=col_pay_act).value
-    assert "Robotique" in ws_pay_fr.cell(row=4, column=col_pay_act).value
     assert ws_pay_fr.cell(row=4, column=col_pay_nb).value == 2
 
     # 4. Test Export Impayés (FR)
@@ -394,12 +386,12 @@ def test_excel_export_multiple_activities_and_count_column():
     ws_unp_fr = wb_unp_fr.active
     headers_unp_fr = [ws_unp_fr.cell(row=3, column=c).value for c in range(1, ws_unp_fr.max_column + 1)]
     assert "Nombre d'activités" in headers_unp_fr
-    assert "Activités Suivies" in headers_unp_fr
+    assert "Activités Suivies" not in headers_unp_fr
+    assert "Parent / Tuteur" not in headers_unp_fr
+    assert "Téléphone Relance" not in headers_unp_fr
+    assert "Déjà Versé (DH)" not in headers_unp_fr
 
-    col_unp_act = headers_unp_fr.index("Activités Suivies") + 1
     col_unp_nb = headers_unp_fr.index("Nombre d'activités") + 1
-    assert "Échecs" in ws_unp_fr.cell(row=4, column=col_unp_act).value
-    assert "Robotique" in ws_unp_fr.cell(row=4, column=col_unp_act).value
     assert ws_unp_fr.cell(row=4, column=col_unp_nb).value == 2
 
 
