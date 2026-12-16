@@ -423,6 +423,11 @@ def test_paid_and_unpaid_excel_filters_month_subject_group():
     st_c.groups.add(grp_c)
     st_r = Student.objects.create(registration_number="GCA-FR1", first_name_fr="Sami", last_name_fr="Robot", parent=parent, active=True)
     st_r.groups.add(grp_r)
+    # Élève multi-activités (inscrit dans Échecs ET Robotique, facture liée à Échecs uniquement)
+    st_multi = Student.objects.create(registration_number="GCA-FM1", first_name_fr="Youssef", last_name_fr="Multi", parent=parent, active=True)
+    st_multi.groups.add(grp_c, grp_r)
+    inv_m = Invoice.objects.create(student=st_multi, group=grp_c, period_month=11, period_year=2026, amount_due=Decimal("450.00"), amount_paid=Decimal("450.00"), status="paid", due_date=date(2026, 11, 15))
+    Payment.objects.create(student=st_multi, invoice=inv_m, period_month=11, period_year=2026, amount=Decimal("450.00"), payment_date=date(2026, 11, 6), payment_method="cash", receipt_number="REC-FLT-M")
 
     inv_c = Invoice.objects.create(student=st_c, group=grp_c, period_month=11, period_year=2026, amount_due=Decimal("200.00"), amount_paid=Decimal("200.00"), status="paid", due_date=date(2026, 11, 15))
     Payment.objects.create(student=st_c, invoice=inv_c, period_month=11, period_year=2026, amount=Decimal("200.00"), payment_date=date(2026, 11, 5), payment_method="cash", receipt_number="REC-FLT-1")
@@ -439,7 +444,16 @@ def test_paid_and_unpaid_excel_filters_month_subject_group():
     wb_paid = openpyxl.load_workbook(io.BytesIO(r_paid.content))
     txt_paid = "\n".join(" ".join(str(c) for c in row if c is not None) for row in wb_paid.active.iter_rows(values_only=True))
     assert "Ali Chess" in txt_paid
+    assert "Youssef Multi" in txt_paid
     assert "Sami Robot" not in txt_paid
+
+    # Youssef Multi doit aussi apparaître dans l'export Payants de Robotique
+    r_paid_robot = client.get(reverse("portal:export_paid_excel") + f"?month=11&year=2026&subject={sub_robot.id}")
+    assert r_paid_robot.status_code == 200
+    wb_paid_r = openpyxl.load_workbook(io.BytesIO(r_paid_robot.content))
+    txt_paid_r = "\n".join(" ".join(str(c) for c in row if c is not None) for row in wb_paid_r.active.iter_rows(values_only=True))
+    assert "Youssef Multi" in txt_paid_r
+    assert "Ali Chess" not in txt_paid_r
 
     # Export Impayés filtré par mois + activité Robotique + groupe Robotique
     r_unpaid = client.get(reverse("portal:export_unpaid_excel") + f"?month=11&year=2026&subject={sub_robot.id}&group={grp_r.id}")

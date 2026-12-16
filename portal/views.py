@@ -683,19 +683,19 @@ def export_paid_payments_excel_view(request):
     if req_group and req_group.isdigit():
         g_id = int(req_group)
         payments = payments.filter(
-            Q(invoice__group_id=g_id) | Q(invoice__isnull=True, student__groups__id=g_id)
+            Q(invoice__group_id=g_id) | Q(student__groups__id=g_id)
         ).distinct()
         unpaid_invoices = unpaid_invoices.filter(
-            Q(group_id=g_id) | Q(group__isnull=True, student__groups__id=g_id)
+            Q(group_id=g_id) | Q(student__groups__id=g_id)
         ).distinct()
         filename = filename.replace('.xlsx', f'_Grp{g_id}.xlsx')
     elif req_subject and req_subject.isdigit():
         s_id = int(req_subject)
         payments = payments.filter(
-            Q(invoice__group__subject_id=s_id) | Q(invoice__isnull=True, student__groups__subject_id=s_id)
+            Q(invoice__group__subject_id=s_id) | Q(student__groups__subject_id=s_id)
         ).distinct()
         unpaid_invoices = unpaid_invoices.filter(
-            Q(group__subject_id=s_id) | Q(group__isnull=True, student__groups__subject_id=s_id)
+            Q(group__subject_id=s_id) | Q(student__groups__subject_id=s_id)
         ).distinct()
         filename = filename.replace('.xlsx', f'_Act{s_id}.xlsx')
 
@@ -732,13 +732,13 @@ def export_unpaid_invoices_excel_view(request):
     if req_group and req_group.isdigit():
         g_id = int(req_group)
         unpaid_invoices = unpaid_invoices.filter(
-            Q(group_id=g_id) | Q(group__isnull=True, student__groups__id=g_id)
+            Q(group_id=g_id) | Q(student__groups__id=g_id)
         ).distinct()
         filename = filename.replace('.xlsx', f'_Grp{g_id}.xlsx')
     elif req_subject and req_subject.isdigit():
         s_id = int(req_subject)
         unpaid_invoices = unpaid_invoices.filter(
-            Q(group__subject_id=s_id) | Q(group__isnull=True, student__groups__subject_id=s_id)
+            Q(group__subject_id=s_id) | Q(student__groups__subject_id=s_id)
         ).distinct()
         filename = filename.replace('.xlsx', f'_Act{s_id}.xlsx')
 
