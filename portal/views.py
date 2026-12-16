@@ -2740,6 +2740,11 @@ def financial_lock_session_view(request):
         "تم قفل الجلسة المالية بنجاح."
     )
     messages.info(request, msg)
+    next_target = request.GET.get('next')
+    if next_target == 'dashboard':
+        return redirect('portal:dashboard')
+    if next_target == 'payments':
+        return redirect('portal:payments')
     referer = request.META.get('HTTP_REFERER')
     if referer and 'lock-session' not in referer:
         return redirect(referer)
@@ -2845,7 +2850,7 @@ def payment_create_view(request):
                             request,
                             f"✓ L'élève {p.student.get_full_name('fr')} a été exonéré(e) sur toute la période : {cov_label} ({len(target_periods)} mois)."
                         )
-                        return redirect('portal:payments')
+                        return redirect('portal:payment_add')
 
                     # Filtrer les mois non encore soldés ni exonérés
                     unpaid_periods = []
@@ -2941,7 +2946,7 @@ def payment_create_view(request):
                         request,
                         f"✓ Paiement multi-mois enregistré avec succès pour {p.student.get_full_name('fr')} — {cov_label} ({len(created_receipts)} mois soldés : #{created_receipts[0]} à #{created_receipts[-1]})."
                     )
-                    return redirect('portal:payments')
+                    return redirect('portal:payment_add')
 
                 # Si une facture est sélectionnée, le mois concerné est OBLIGATOIREMENT celui de la facture
                 if p.invoice:
@@ -3010,7 +3015,7 @@ def payment_create_view(request):
                         f"✓ تم إعفاء التلميذ(ة) {p.student.get_full_name('ar')} من أداء شهر {month}/{year} (0 درهم مستحق)."
                     )
                     messages.success(request, msg)
-                    return redirect('portal:payments')
+                    return redirect('portal:payment_add')
 
                 # Si une réduction manuelle / convention a été demandée sur ce paiement
                 if apply_discount and disc_amount > Decimal('0.00'):
@@ -3063,8 +3068,8 @@ def payment_create_view(request):
                 p.save()
 
                 msg = get_translation('crud.created_success', lang=lang)
-                messages.success(request, f"✓ {msg} (#{rec_no})")
-                return redirect('portal:payments')
+                messages.success(request, f"✓ {msg} (#{rec_no}) — Prêt pour le paiement suivant.")
+                return redirect('portal:payment_add')
     else:
         import datetime
         initial_data = {'payment_date': datetime.date.today(), 'security_code': ''}

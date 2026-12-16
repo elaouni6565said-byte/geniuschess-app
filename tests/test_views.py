@@ -596,7 +596,13 @@ def test_payment_creation_auto_updates_invoice_and_dashboard():
         'security_code': '8081',
     })
     assert resp.status_code == 302
-    assert resp.url == '/payments/'
+    assert resp.url == '/payments/add/'
+
+    # Verify closing the payment session locks it and redirects to /payments/
+    resp_lock = client.get('/payments/lock-session/?next=payments')
+    assert resp_lock.status_code == 302
+    assert resp_lock.url == '/payments/'
+    assert client.session.get('financial_session_unlocked') is False
 
     # Verify invoice was updated automatically to paid
     inv.refresh_from_db()
