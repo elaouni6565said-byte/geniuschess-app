@@ -403,6 +403,54 @@ def test_excel_export_multiple_activities_and_count_column():
     assert ws_unp_fr.cell(row=4, column=col_unp_nb).value == 2
 
 
+@pytest.mark.django_db
+def test_paid_and_unpaid_excel_filters_month_subject_group():
+    from decimal import Decimal
+    from datetime import date
+    from django.test import Client
+    from django.urls import reverse
+    from academy.models import User, Parent, Student, Subject, Group
+    from finance.models import Invoice, Payment
+
+    admin = User.objects.create_superuser(username="admin_exp_flt", password="pwd", role="admin")
+    parent = Parent.objects.create(full_name_fr="Parent Filtre", phone="0611223344")
+    sub_chess = Subject.objects.create(name_fr="Échecs Filtre", name_ar="شطرنج")
+    sub_robot = Subject.objects.create(name_fr="Robotique Filtre", name_ar="روبوتيك")
+    grp_c = Group.objects.create(name_fr="Grp Échecs F", subject=sub_chess, monthly_fee=Decimal("200.00"))
+    grp_r = Group.objects.create(name_fr="Grp Robot F", subject=sub_robot, monthly_fee=Decimal("300.00"))
+
+    st_c = Student.objects.create(registration_number="GCA-FC1", first_name_fr="Ali", last_name_fr="Chess", parent=parent, active=True)
+    st_c.groups.add(grp_c)
+    st_r = Student.objects.create(registration_number="GCA-FR1", first_name_fr="Sami", last_name_fr="Robot", parent=parent, active=True)
+    st_r.groups.add(grp_r)
+
+    inv_c = Invoice.objects.create(student=st_c, group=grp_c, period_month=11, period_year=2026, amount_due=Decimal("200.00"), amount_paid=Decimal("200.00"), status="paid", due_date=date(2026, 11, 15))
+    Payment.objects.create(student=st_c, invoice=inv_c, period_month=11, period_year=2026, amount=Decimal("200.00"), payment_date=date(2026, 11, 5), payment_method="cash", receipt_number="REC-FLT-1")
+
+    Invoice.objects.create(student=st_r, group=grp_r, period_month=11, period_year=2026, amount_due=Decimal("300.00"), amount_paid=Decimal("0.00"), status="unpaid", due_date=date(2026, 11, 15))
+
+    client = Client()
+    client.force_login(admin)
+
+    # Export Payants filtré par mois + activité Échecs + groupe Échecs
+    r_paid = client.get(reverse("portal:export_paid_excel") + f"?month=11&year=2026&subject={sub_chess.id}&group={grp_c.id}")
+    assert r_paid.status_code == 200
+    assert f"Grp{grp_c.id}" in r_paid["Content-Disposition"]
+    wb_paid = openpyxl.load_workbook(io.BytesIO(r_paid.content))
+    txt_paid = "\n".join(" ".join(str(c) for c in row if c is not None) for row in wb_paid.active.iter_rows(values_only=True))
+    assert "Ali Chess" in txt_paid
+    assert "Sami Robot" not in txt_paid
+
+    # Export Impayés filtré par mois + activité Robotique + groupe Robotique
+    r_unpaid = client.get(reverse("portal:export_unpaid_excel") + f"?month=11&year=2026&subject={sub_robot.id}&group={grp_r.id}")
+    assert r_unpaid.status_code == 200
+    wb_unpaid = openpyxl.load_workbook(io.BytesIO(r_unpaid.content))
+    txt_unpaid = "\n".join(" ".join(str(c) for c in row if c is not None) for row in wb_unpaid.active.iter_rows(values_only=True))
+    assert "Sami Robot" in txt_unpaid
+    assert "Ali Chess" not in txt_unpaid
+
+
+
 
 
 

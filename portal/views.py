@@ -657,6 +657,8 @@ def export_paid_payments_excel_view(request):
     lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
     req_month = request.GET.get('month')
     req_year = request.GET.get('year')
+    req_subject = request.GET.get('subject')
+    req_group = request.GET.get('group')
 
     payments = Payment.objects.select_related(
         'student', 'student__parent', 'invoice', 'invoice__group', 'invoice__group__subject'
@@ -678,6 +680,25 @@ def export_paid_payments_excel_view(request):
     else:
         filename = f"GCA_Etat_Paiements_Consolide_{lang}.xlsx"
 
+    if req_group and req_group.isdigit():
+        g_id = int(req_group)
+        payments = payments.filter(
+            Q(invoice__group_id=g_id) | Q(invoice__isnull=True, student__groups__id=g_id)
+        ).distinct()
+        unpaid_invoices = unpaid_invoices.filter(
+            Q(group_id=g_id) | Q(group__isnull=True, student__groups__id=g_id)
+        ).distinct()
+        filename = filename.replace('.xlsx', f'_Grp{g_id}.xlsx')
+    elif req_subject and req_subject.isdigit():
+        s_id = int(req_subject)
+        payments = payments.filter(
+            Q(invoice__group__subject_id=s_id) | Q(invoice__isnull=True, student__groups__subject_id=s_id)
+        ).distinct()
+        unpaid_invoices = unpaid_invoices.filter(
+            Q(group__subject_id=s_id) | Q(group__isnull=True, student__groups__subject_id=s_id)
+        ).distinct()
+        filename = filename.replace('.xlsx', f'_Act{s_id}.xlsx')
+
     excel_data = export_paid_payments_to_excel(payments, unpaid_invoices_queryset=unpaid_invoices, lang=lang)
     response = HttpResponse(
         excel_data,
@@ -693,6 +714,8 @@ def export_unpaid_invoices_excel_view(request):
     lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
     req_month = request.GET.get('month')
     req_year = request.GET.get('year')
+    req_subject = request.GET.get('subject')
+    req_group = request.GET.get('group')
 
     unpaid_invoices = get_billable_unpaid_invoices_qs().select_related(
         'student', 'student__parent', 'group', 'group__subject'
@@ -705,6 +728,19 @@ def export_unpaid_invoices_excel_view(request):
         filename = f"GCA_Liste_Impayes_{m_val:02d}_{y_val}_{lang}.xlsx"
     else:
         filename = f"GCA_Liste_Impayes_{lang}.xlsx"
+
+    if req_group and req_group.isdigit():
+        g_id = int(req_group)
+        unpaid_invoices = unpaid_invoices.filter(
+            Q(group_id=g_id) | Q(group__isnull=True, student__groups__id=g_id)
+        ).distinct()
+        filename = filename.replace('.xlsx', f'_Grp{g_id}.xlsx')
+    elif req_subject and req_subject.isdigit():
+        s_id = int(req_subject)
+        unpaid_invoices = unpaid_invoices.filter(
+            Q(group__subject_id=s_id) | Q(group__isnull=True, student__groups__subject_id=s_id)
+        ).distinct()
+        filename = filename.replace('.xlsx', f'_Act{s_id}.xlsx')
 
     excel_data = export_unpaid_invoices_to_excel(unpaid_invoices, lang=lang)
     response = HttpResponse(
@@ -917,6 +953,14 @@ def payments_list_view(request):
     reconcile_sum = reconcile_paid_count + reconcile_unpaid_count + reconcile_exempt_count
     reconcile_is_perfect = (reconcile_sum == total_active_students_count)
     
+    export_subjects = Subject.objects.all().order_by('name_fr')
+    export_groups = Group.objects.select_related('subject').order_by('subject__name_fr', 'name_fr')
+    export_months = [
+        {'num': m, 'name': (ARABIC_MONTHS[m] if lang == 'ar' else FRENCH_MONTHS[m].capitalize())}
+        for m in [9, 10, 11, 12, 1, 2, 3, 4, 5, 6]
+    ]
+    export_years = [2025, 2026, 2027]
+
     context = {
         'payments': payments,
         'unpaid_invoices': unpaid_invoices,
@@ -930,6 +974,10 @@ def payments_list_view(request):
         'reconcile_exempt_count': reconcile_exempt_count,
         'reconcile_sum': reconcile_sum,
         'reconcile_is_perfect': reconcile_is_perfect,
+        'export_subjects': export_subjects,
+        'export_groups': export_groups,
+        'export_months': export_months,
+        'export_years': export_years,
     }
     return render(request, 'portal/payments.html', context)
 

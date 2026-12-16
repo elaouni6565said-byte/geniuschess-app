@@ -31,6 +31,67 @@
     </div>
 </div>
 
+<!-- Export Excel Personnalisé (Mois, Activité, Groupe) -->
+<div class="card" style="background: #FFFFFF; border: 1px solid #CBD5E1; border-inline-start: 4px solid #2563EB; margin-bottom: 1.25rem; padding: 1rem 1.25rem;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 0.85rem;">
+        <div style="flex: 1 1 180px;">
+            <label for="expMonth" style="display: block; font-size: 0.78rem; font-weight: 700; color: #475569; margin-bottom: 0.25rem;">
+                🗓️ {% if CURRENT_LANG == 'ar' %}الشهر{% else %}Mois{% endif %}
+            </label>
+            <select id="expMonth" class="search-input" style="width: 100%; padding: 0.4rem 0.6rem; font-size: 0.85rem;" onchange="updateExcelExportLinks()">
+                <option value="">-- {% if CURRENT_LANG == 'ar' %}جميع الأشهر (شامل){% else %}Tous les mois (Consolidé){% endif %} --</option>
+                {% for m in export_months %}
+                    <option value="{{ m.num }}" {% if m.num == reconcile_month %}selected{% endif %}>{{ m.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div style="flex: 0 1 110px;">
+            <label for="expYear" style="display: block; font-size: 0.78rem; font-weight: 700; color: #475569; margin-bottom: 0.25rem;">
+                📅 {% if CURRENT_LANG == 'ar' %}السنة{% else %}Année{% endif %}
+            </label>
+            <select id="expYear" class="search-input" style="width: 100%; padding: 0.4rem 0.6rem; font-size: 0.85rem;" onchange="updateExcelExportLinks()">
+                {% for y in export_years %}
+                    <option value="{{ y }}" {% if y == reconcile_year %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div style="flex: 1 1 200px;">
+            <label for="expSubject" style="display: block; font-size: 0.78rem; font-weight: 700; color: #475569; margin-bottom: 0.25rem;">
+                🎯 {% if CURRENT_LANG == 'ar' %}النشاط{% else %}Activité{% endif %}
+            </label>
+            <select id="expSubject" class="search-input" style="width: 100%; padding: 0.4rem 0.6rem; font-size: 0.85rem;" onchange="filterExportGroupsBySubject(); updateExcelExportLinks();">
+                <option value="">-- {% if CURRENT_LANG == 'ar' %}جميع الأنشطة{% else %}Toutes les activités{% endif %} --</option>
+                {% for subj in export_subjects %}
+                    <option value="{{ subj.id }}">{{ subj|trans_field:CURRENT_LANG }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div style="flex: 1 1 220px;">
+            <label for="expGroup" style="display: block; font-size: 0.78rem; font-weight: 700; color: #475569; margin-bottom: 0.25rem;">
+                👥 {% if CURRENT_LANG == 'ar' %}المجموعة / الفوج{% else %}Groupe{% endif %}
+            </label>
+            <select id="expGroup" class="search-input" style="width: 100%; padding: 0.4rem 0.6rem; font-size: 0.85rem;" onchange="updateExcelExportLinks()">
+                <option value="">-- {% if CURRENT_LANG == 'ar' %}جميع المجموعات{% else %}Tous les groupes{% endif %} --</option>
+                {% for grp in export_groups %}
+                    <option value="{{ grp.id }}" data-subject="{{ grp.subject_id }}">{{ grp|trans_field:CURRENT_LANG }} ({{ grp.subject|trans_field:CURRENT_LANG }})</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <a id="btnExportPaidFiltered" href="{% url 'portal:export_paid_excel' %}" class="btn btn-secondary" style="font-weight: 700; white-space: nowrap;">
+                📥 {% if CURRENT_LANG == 'ar' %}تحميل المؤدين (Excel){% else %}Télécharger Payants (Excel){% endif %}
+            </a>
+            <a id="btnExportUnpaidFiltered" href="{% url 'portal:export_unpaid_excel' %}" class="btn btn-outline" style="background: #FEF2F2; border-color: var(--danger); color: var(--danger); font-weight: 700; white-space: nowrap;">
+                ⚠️ {% if CURRENT_LANG == 'ar' %}تحميل غير المؤدين (Excel){% else %}Télécharger Impayés (Excel){% endif %}
+            </a>
+        </div>
+    </div>
+</div>
+
 <!-- Bilan de Réconciliation Complète des Cotisations (Payés + Impayés + Exonérés = Total Actifs) -->
 <div class="card" style="border-inline-start: 4px solid {% if reconcile_is_perfect %}#10B981{% else %}#F59E0B{% endif %}; background: #F8FAFC; margin-bottom: 1.5rem; padding: 1.1rem 1.25rem;">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
@@ -348,4 +409,55 @@
         </table>
     </div>
 </div>
+
+<script>
+function filterExportGroupsBySubject() {
+    var subjId = document.getElementById('expSubject').value;
+    var grpSelect = document.getElementById('expGroup');
+    if (!grpSelect) return;
+    var options = grpSelect.options;
+    for (var i = 0; i < options.length; i++) {
+        var opt = options[i];
+        if (!opt.value) {
+            opt.style.display = '';
+            continue;
+        }
+        var optSubj = opt.getAttribute('data-subject');
+        if (!subjId || optSubj === subjId) {
+            opt.style.display = '';
+        } else {
+            opt.style.display = 'none';
+            if (opt.selected) grpSelect.value = '';
+        }
+    }
+}
+
+function updateExcelExportLinks() {
+    var m = document.getElementById('expMonth') ? document.getElementById('expMonth').value : '';
+    var y = document.getElementById('expYear') ? document.getElementById('expYear').value : '';
+    var s = document.getElementById('expSubject') ? document.getElementById('expSubject').value : '';
+    var g = document.getElementById('expGroup') ? document.getElementById('expGroup').value : '';
+
+    var params = new URLSearchParams();
+    if (m) {
+        params.set('month', m);
+        if (y) params.set('year', y);
+    }
+    if (s) params.set('subject', s);
+    if (g) params.set('group', g);
+
+    var qs = params.toString();
+    var paidBase = "{% url 'portal:export_paid_excel' %}";
+    var unpaidBase = "{% url 'portal:export_unpaid_excel' %}";
+
+    var btnPaid = document.getElementById('btnExportPaidFiltered');
+    var btnUnpaid = document.getElementById('btnExportUnpaidFiltered');
+    if (btnPaid) btnPaid.href = qs ? (paidBase + '?' + qs) : paidBase;
+    if (btnUnpaid) btnUnpaid.href = qs ? (unpaidBase + '?' + qs) : unpaidBase;
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    updateExcelExportLinks();
+});
+</script>
 {% endblock %}
