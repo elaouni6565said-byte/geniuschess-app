@@ -4,30 +4,47 @@
 {% block title %}{% trans "dashboard.title" %} — {% trans "app_name" %}{% endblock %}
 
 {% block content %}
-<div class="page-header">
+<div class="page-header" style="margin-bottom: 1.25rem;">
     <div class="page-header-titles">
         <h2>{% trans "dashboard.title" %}</h2>
         <p>{% trans "dashboard.subtitle" %}</p>
     </div>
     <div class="page-actions" style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center;">
-        <a href="{% url 'portal:export_annual_tracking_excel' %}" class="btn" style="background: #059669; color: white; font-weight: 700; box-shadow: 0 2px 4px rgba(5,150,105,0.25);">
-            📊 {% if CURRENT_LANG == 'ar' %}التتبع السنوي للأداء والحضور (Excel){% else %}Suivi Annuel de Paiement (Excel){% endif %}
+        <a href="{% url 'portal:payment_add' %}" class="btn btn-primary" style="font-weight: 700; box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);">
+            ➕ {% if CURRENT_LANG == 'ar' %}تسجيل أداء جديد{% else %}Nouveau Paiement{% endif %}
         </a>
-        <a href="{% url 'portal:export_paid_excel' %}" class="btn btn-secondary" style="font-weight: 600;">
-            📥 {% if CURRENT_LANG == 'ar' %}تصدير الأداءات (Excel){% else %}Exporter Payants (Excel){% endif %}
-        </a>
-        <a href="{% url 'portal:export_unpaid_excel' %}" class="btn btn-outline" style="background: white; border-color: var(--danger); color: var(--danger); font-weight: 600;">
-            ⚠️ {% if CURRENT_LANG == 'ar' %}تصدير المتأخرات (Excel){% else %}Exporter Impayés (Excel){% endif %}
-        </a>
-        <a href="{% url 'portal:planning_pdf' %}?lang={{ CURRENT_LANG }}" target="_blank" class="btn btn-outline" style="background: white; border-color: #CBD5E1; color: var(--primary-navy); font-weight: 600;">
-            📄 {% if CURRENT_LANG == 'ar' %}تحميل البرنامج (PDF){% else %}Exporter Planning (PDF){% endif %}
-        </a>
-        <a href="{% url 'portal:financial_forecast' %}" class="btn" style="background: #0369A1; color: white; font-weight: 700; box-shadow: 0 2px 4px rgba(3,105,161,0.25);">
-            📈 {% if CURRENT_LANG == 'ar' %}اللوحة التوقعية ونسبة الاستخلاص{% else %}Prévisionnel & Recouvrement (15){% endif %}
-        </a>
-        <a href="{% url 'portal:whatsapp_reminders' %}" class="btn btn-sm" style="background: #22C55E; color: white; border: none; font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.9rem; box-shadow: 0 2px 4px rgba(34, 197, 94, 0.25);">
+
+        <a href="{% url 'portal:whatsapp_reminders' %}" class="btn" style="background: #16A34A; color: white; border: none; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; box-shadow: 0 2px 6px rgba(22, 163, 74, 0.25);">
             📲 {% if CURRENT_LANG == 'ar' %}متابعة واتساب المباشرة{% else %}Suivi WhatsApp en direct{% endif %}
+            {% if wa_today_total > 0 %}
+                <span style="background: rgba(255,255,255,0.22); padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.75rem;">{{ wa_today_sent }}/{{ wa_today_total }}</span>
+            {% endif %}
         </a>
+
+        <!-- Menu déroulant Exports & Rapports -->
+        <div class="gca-dropdown" style="position: relative; display: inline-block;">
+            <button type="button" id="exportsMenuBtn" onclick="toggleExportsDropdown()" class="btn btn-outline" style="background: white; border: 1.5px solid #CBD5E1; color: var(--primary-navy); font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem;">
+                📥 {% if CURRENT_LANG == 'ar' %}التقارير والتصدير{% else %}Exports & Rapports{% endif %} ▾
+            </button>
+            <div id="exportsDropdownMenu" style="display: none; position: absolute; inset-inline-end: 0; top: calc(100% + 6px); min-width: 265px; background: white; border: 1px solid #E2E8F0; border-radius: 12px; box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14); z-index: 200; padding: 0.45rem;">
+                <a href="{% url 'portal:export_annual_tracking_excel' %}" style="display: flex; align-items: center; gap: 0.55rem; padding: 0.6rem 0.75rem; border-radius: 8px; text-decoration: none; color: #065F46; font-weight: 700; font-size: 0.86rem; background: #ECFDF5; margin-bottom: 0.25rem;">
+                    📊 {% if CURRENT_LANG == 'ar' %}التتبع السنوي للأداء والحضور (Excel){% else %}Suivi Annuel de Paiement (Excel){% endif %}
+                </a>
+                <a href="{% url 'portal:export_paid_excel' %}?month={{ selected_month }}&year={{ selected_year }}" style="display: flex; align-items: center; gap: 0.55rem; padding: 0.55rem 0.75rem; border-radius: 8px; text-decoration: none; color: #1E293B; font-weight: 600; font-size: 0.85rem;">
+                    📥 {% if CURRENT_LANG == 'ar' %}تصدير الأداءات (Excel){% else %}Exporter Payants (Excel){% endif %}
+                </a>
+                <a href="{% url 'portal:export_unpaid_excel' %}?month={{ selected_month }}&year={{ selected_year }}" style="display: flex; align-items: center; gap: 0.55rem; padding: 0.55rem 0.75rem; border-radius: 8px; text-decoration: none; color: #B91C1C; font-weight: 600; font-size: 0.85rem;">
+                    ⚠️ {% if CURRENT_LANG == 'ar' %}تصدير المتأخرات (Excel){% else %}Exporter Impayés (Excel){% endif %}
+                </a>
+                <a href="{% url 'portal:planning_pdf' %}?lang={{ CURRENT_LANG }}" target="_blank" style="display: flex; align-items: center; gap: 0.55rem; padding: 0.55rem 0.75rem; border-radius: 8px; text-decoration: none; color: #1E293B; font-weight: 600; font-size: 0.85rem;">
+                    📄 {% if CURRENT_LANG == 'ar' %}تحميل البرنامج (PDF){% else %}Exporter Planning (PDF){% endif %}
+                </a>
+                <div style="height: 1px; background: #E2E8F0; margin: 0.3rem 0;"></div>
+                <a href="{% url 'portal:financial_forecast' %}" style="display: flex; align-items: center; gap: 0.55rem; padding: 0.55rem 0.75rem; border-radius: 8px; text-decoration: none; color: #0369A1; font-weight: 700; font-size: 0.85rem;">
+                    📈 {% if CURRENT_LANG == 'ar' %}اللوحة التوقعية ونسبة الاستخلاص{% else %}Prévisionnel & Recouvrement (15){% endif %}
+                </a>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -94,97 +111,105 @@
 </div>
 {% endif %}
 
-<!-- Style pour garantir l'affichage strict de TOUS les KPIs sur une SEULE ligne -->
+<!-- Grille KPI moderne 3 x 2 aérée -->
 <style>
 .dashboard-kpi-row {
     display: grid !important;
-    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
-    gap: 0.65rem !important;
-    margin-bottom: 1.75rem !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 1rem !important;
+    margin-bottom: 1.5rem !important;
     width: 100% !important;
 }
 
 .dashboard-kpi-row .kpi-card {
-    padding: 0.85rem 0.65rem !important;
+    padding: 1.15rem 1.25rem !important;
     min-width: 0 !important;
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 0.4rem !important;
-    border-radius: var(--radius-md) !important;
+    gap: 0.85rem !important;
+    border-radius: 14px !important;
+    border: 1px solid #E2E8F0 !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+}
+
+.dashboard-kpi-row .kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08) !important;
 }
 
 .dashboard-kpi-row .kpi-content {
     min-width: 0 !important;
     flex: 1 1 auto !important;
-    overflow: hidden !important;
 }
 
 .dashboard-kpi-row .kpi-content h4 {
-    font-size: 0.72rem !important;
+    font-size: 0.78rem !important;
     font-weight: 700 !important;
     text-transform: uppercase !important;
-    letter-spacing: 0.02em !important;
-    margin-bottom: 0.2rem !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    line-height: 1.2 !important;
+    letter-spacing: 0.03em !important;
+    margin-bottom: 0.35rem !important;
+    color: #475569 !important;
+    line-height: 1.25 !important;
 }
 
 .dashboard-kpi-row .kpi-content .kpi-value {
-    font-size: 1.25rem !important;
+    font-size: 1.55rem !important;
     font-weight: 800 !important;
     line-height: 1.15 !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
+    font-variant-numeric: tabular-nums !important;
 }
 
 .dashboard-kpi-row .kpi-icon {
-    width: 36px !important;
-    height: 36px !important;
-    min-width: 36px !important;
-    font-size: 1.1rem !important;
-    border-radius: var(--radius-sm) !important;
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px !important;
+    font-size: 1.35rem !important;
+    border-radius: 12px !important;
     flex-shrink: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
 }
 
 .dashboard-kpi-row .kpi-subtext {
-    font-size: 0.68rem !important;
+    font-size: 0.78rem !important;
     font-weight: 600 !important;
-    margin-top: 0.15rem !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
+    margin-top: 0.3rem !important;
 }
 
 .dashboard-kpi-row .kpi-link {
     display: inline-block !important;
-    margin-top: 0.25rem !important;
-    font-size: 0.7rem !important;
+    margin-top: 0.35rem !important;
+    font-size: 0.78rem !important;
     font-weight: 600 !important;
+    text-decoration: none !important;
+}
+.dashboard-kpi-row .kpi-link:hover {
     text-decoration: underline !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    max-width: 100% !important;
 }
 
-/* Sur écrans étroits / tablettes / mobiles : défilement horizontal fluide sur une seule ligne */
+.dashboard-charts-grid {
+    display: grid;
+    grid-template-columns: 1.65fr 1fr;
+    gap: 1.25rem;
+    margin-bottom: 1.75rem;
+}
+
 @media (max-width: 1024px) {
     .dashboard-kpi-row {
-        display: flex !important;
-        flex-wrap: nowrap !important;
-        overflow-x: auto !important;
-        gap: 0.65rem !important;
-        padding-bottom: 0.5rem !important;
-        -webkit-overflow-scrolling: touch !important;
-        scrollbar-width: thin !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     }
-    .dashboard-kpi-row .kpi-card {
-        flex: 0 0 190px !important;
-        min-width: 190px !important;
+    .dashboard-charts-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .dashboard-kpi-row {
+        grid-template-columns: 1fr !important;
     }
 }
 </style>
@@ -225,12 +250,11 @@
                 </span>
             </h4>
             <div class="kpi-value" style="color: var(--success);" title="{% money month_revenue %}">{% money month_revenue %}</div>
-            <div class="kpi-subtext" style="color: #047857;">
-                {% if CURRENT_LANG == 'ar' %}
-                    ✓ حسب الشهر المؤدى عنه
-                {% else %}
-                    ✓ Cotisations du mois concerné
-                {% endif %}
+            <div style="margin-top: 0.45rem; background: #E2E8F0; border-radius: 999px; height: 7px; overflow: hidden; width: 100%;">
+                <div style="width: {{ selected_month_rate }}%; height: 100%; background: linear-gradient(90deg, #10B981, #059669); border-radius: 999px;"></div>
+            </div>
+            <div class="kpi-subtext" style="color: #047857; display: flex; justify-content: space-between; align-items: center;">
+                <span>{% if CURRENT_LANG == 'ar' %}نسبة الاستخلاص{% else %}Recouvrement{% endif %} : <b>{{ selected_month_rate }}%</b></span>
             </div>
             <a href="{% url 'portal:export_paid_excel' %}?month={{ selected_month }}&year={{ selected_year }}" class="kpi-link" style="color: var(--success);" title="{% if CURRENT_LANG == 'ar' %}تصدير أداءات الشهر (Excel){% else %}Exporter paiements du mois (Excel){% endif %}">
                 📥 {% if CURRENT_LANG == 'ar' %}تصدير الأداءات{% else %}Exporter paiements{% endif %}
@@ -317,6 +341,33 @@
             </a>
         </div>
         <div class="kpi-icon red">⚠️</div>
+    </div>
+</div>
+
+<!-- SECTION GRAPHIQUES VISUELS (RECETTES vs IMPAYÉS & ACTIVITÉS) -->
+<div class="dashboard-charts-grid">
+    <div class="card" style="border-radius: 14px; border: 1px solid #E2E8F0; box-shadow: 0 2px 8px rgba(15,23,42,0.04);">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+            <h3 class="card-title" style="margin: 0; font-size: 1rem;">
+                📊 {% if CURRENT_LANG == 'ar' %}تطور المداخيل مقابل المتأخرات{% else %}Évolution Recettes vs Impayés{% endif %}
+            </h3>
+            <span class="badge" style="background: #F1F5F9; color: #475569; font-size: 0.75rem;">DH</span>
+        </div>
+        <div style="position: relative; height: 240px;">
+            <canvas id="revenueVsUnpaidChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card" style="border-radius: 14px; border: 1px solid #E2E8F0; box-shadow: 0 2px 8px rgba(15,23,42,0.04);">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+            <h3 class="card-title" style="margin: 0; font-size: 1rem;">
+                🥧 {% if CURRENT_LANG == 'ar' %}توزيع التلاميذ حسب النشاط{% else %}Élèves par Activité{% endif %}
+            </h3>
+            <span class="badge" style="background: #EFF6FF; color: #1D4ED8; font-size: 0.75rem;">{{ total_students }}</span>
+        </div>
+        <div style="position: relative; height: 240px; display: flex; align-items: center; justify-content: center;">
+            <canvas id="activitiesDonutChart"></canvas>
+        </div>
     </div>
 </div>
 
@@ -681,4 +732,83 @@
         </div>
     </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+function toggleExportsDropdown() {
+    var menu = document.getElementById('exportsDropdownMenu');
+    if (!menu) return;
+    menu.style.display = (menu.style.display === 'block') ? 'none' : 'block';
+}
+document.addEventListener('click', function(e) {
+    var menu = document.getElementById('exportsDropdownMenu');
+    var btn = document.getElementById('exportsMenuBtn');
+    if (menu && btn && !menu.contains(e.target) && !btn.contains(e.target)) {
+        menu.style.display = 'none';
+    }
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+    if (typeof Chart === 'undefined') return;
+
+    var revCanvas = document.getElementById('revenueVsUnpaidChart');
+    if (revCanvas) {
+        new Chart(revCanvas, {
+            type: 'bar',
+            data: {
+                labels: {{ chart_months_labels|safe }},
+                datasets: [
+                    {
+                        label: '{% if CURRENT_LANG == "ar" %}المداخيل{% else %}Recettes (DH){% endif %}',
+                        data: {{ chart_revenue_data|safe }},
+                        backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                        borderRadius: 6,
+                    },
+                    {
+                        label: '{% if CURRENT_LANG == "ar" %}المتأخرات{% else %}Impayés (DH){% endif %}',
+                        data: {{ chart_unpaid_data|safe }},
+                        backgroundColor: 'rgba(239, 68, 68, 0.78)',
+                        borderRadius: 6,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top', labels: { boxWidth: 12, font: { size: 12, weight: '600' } } }
+                },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: '#F1F5F9' } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    var actCanvas = document.getElementById('activitiesDonutChart');
+    if (actCanvas) {
+        new Chart(actCanvas, {
+            type: 'doughnut',
+            data: {
+                labels: {{ chart_act_labels|safe }},
+                datasets: [{
+                    data: {{ chart_act_counts|safe }},
+                    backgroundColor: {{ chart_act_colors|safe }},
+                    borderWidth: 2,
+                    borderColor: '#FFFFFF'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '62%',
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } } }
+                }
+            }
+        });
+    }
+});
+</script>
 {% endblock %}

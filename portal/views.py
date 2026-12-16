@@ -467,6 +467,28 @@ def dashboard_view(request):
     recent_parent_visits = ParentVisitLog.objects.select_related('parent', 'student').order_by('-timestamp')[:8]
     activities = Subject.objects.all()
 
+    import json
+    from academy.models import WhatsAppDispatchLog
+    wa_logs_today = list(WhatsAppDispatchLog.objects.filter(target_date=today).values_list('status', flat=True))
+    wa_today_total = len(wa_logs_today)
+    wa_today_sent = sum(1 for st in wa_logs_today if st == 'sent')
+
+    total_expected_selected = month_revenue + month_unpaid
+    selected_month_rate = int((month_revenue / total_expected_selected) * 100) if total_expected_selected > 0 else 100
+
+    # Données graphiques (ordre chronologique pour lecture gauche -> droite)
+    mb_chrono = list(reversed(monthly_breakdown)) if monthly_breakdown else []
+    chart_months_labels = json.dumps([m['label'] for m in mb_chrono])
+    chart_revenue_data = json.dumps([float(m['revenue']) for m in mb_chrono])
+    chart_unpaid_data = json.dumps([float(m['unpaid']) for m in mb_chrono])
+
+    act_labels, act_counts, act_colors = [], [], []
+    for act in activities:
+        st_cnt = Student.objects.filter(active=True, groups__subject=act).distinct().count()
+        act_labels.append(act.name_ar if lang == 'ar' else act.name_fr)
+        act_counts.append(st_cnt)
+        act_colors.append(getattr(act, 'color', '#2563EB') or '#2563EB')
+
     context = {
         'total_students': total_students,
         'active_groups': active_groups,
@@ -474,6 +496,7 @@ def dashboard_view(request):
         'month_centre_share': month_centre_share,
         'month_coach_share': month_coach_share,
         'month_unpaid': month_unpaid,
+        'selected_month_rate': selected_month_rate,
         'total_revenue': total_all_revenue,
         'total_centre_share': total_all_centre,
         'total_coach_share': total_all_coach,
@@ -486,6 +509,15 @@ def dashboard_view(request):
         'monthly_breakdown': monthly_breakdown,
         'attendance_rate': att_rate,
         'today_sessions': today_sessions,
+        'today_sessions_count': today_sessions.count(),
+        'wa_today_sent': wa_today_sent,
+        'wa_today_total': wa_today_total,
+        'chart_months_labels': chart_months_labels,
+        'chart_revenue_data': chart_revenue_data,
+        'chart_unpaid_data': chart_unpaid_data,
+        'chart_act_labels': json.dumps(act_labels),
+        'chart_act_counts': json.dumps(act_counts),
+        'chart_act_colors': json.dumps(act_colors),
         'recent_payments': recent_payments,
         'dashboard_payments': dashboard_payments,
         'dashboard_payments_count': len(dashboard_payments),
