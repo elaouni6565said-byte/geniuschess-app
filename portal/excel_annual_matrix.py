@@ -622,14 +622,14 @@ def _setup_sheet_header_and_cols(ws, max_months_count, title_text, lang="fr"):
     total_cols = 2 + max_months_count * 6
     last_col_letter = get_column_letter(total_cols)
 
-    ws.column_dimensions['A'].width = 5
-    ws.column_dimensions['B'].width = 28
+    ws.column_dimensions['A'].width = 4.5
+    ws.column_dimensions['B'].width = 24
     for m_idx in range(max_months_count):
         base_col = 3 + m_idx * 6
         for s_off in range(4):
-            ws.column_dimensions[get_column_letter(base_col + s_off)].width = 4.5
-        ws.column_dimensions[get_column_letter(base_col + 4)].width = 8.5
-        ws.column_dimensions[get_column_letter(base_col + 5)].width = 5.5
+            ws.column_dimensions[get_column_letter(base_col + s_off)].width = 3.8
+        ws.column_dimensions[get_column_letter(base_col + 4)].width = 7.5
+        ws.column_dimensions[get_column_letter(base_col + 5)].width = 4.5
 
     ws.merge_cells(f"A1:{last_col_letter}1")
     c_title = ws["A1"]
@@ -653,6 +653,23 @@ def _setup_sheet_header_and_cols(ws, max_months_count, title_text, lang="fr"):
     ws.freeze_panes = "C3"
 
 
+def _autofit_name_column(ws):
+    """Ajuste exactement la largeur de la colonne B (Nom & Prénom) au contenu non fusionné."""
+    merged_rows_b = set()
+    for m_range in ws.merged_cells.ranges:
+        if m_range.min_col <= 2 <= m_range.max_col:
+            for r_m in range(m_range.min_row, m_range.max_row + 1):
+                merged_rows_b.add(r_m)
+    max_len = 14
+    for r in range(3, ws.max_row + 1):
+        if r in merged_rows_b:
+            continue
+        val = ws.cell(row=r, column=2).value
+        if val:
+            max_len = max(max_len, len(str(val).strip()))
+    ws.column_dimensions['B'].width = min(max_len + 2, 34)
+
+
 def _build_sheet_for_groups(ws, blocks, months_list, today, preloaded_data, lang="fr", academic_start_year=2026, custom_title=None):
     """
     Construit une feuille Excel complète pour une liste de mois donnée (`months_list`).
@@ -664,6 +681,7 @@ def _build_sheet_for_groups(ws, blocks, months_list, today, preloaded_data, lang
     )
     _setup_sheet_header_and_cols(ws, len(months_list), title_text, lang=lang)
     _render_blocks_section(ws, 4, blocks, months_list, today, preloaded_data, lang=lang)
+    _autofit_name_column(ws)
 
 
 def _build_all_trimesters_and_annual_sheet(ws, blocks, trimesters, all_months_list, today, preloaded_data, lang="fr", title_text=""):
@@ -713,6 +731,7 @@ def _build_all_trimesters_and_annual_sheet(ws, blocks, trimesters, all_months_li
             'fill': FILL_NAVY,
         },
     )
+    _autofit_name_column(ws)
 
 
 def generate_annual_tracking_excel(groups_queryset=None, academic_start_year=None, lang="fr", include_unassigned=True):

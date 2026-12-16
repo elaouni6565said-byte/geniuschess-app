@@ -244,17 +244,27 @@ def audit_and_correct_worksheet(ws, candidate_header_row=None):
     # D. Réparation des cellules fusionnées
     repair_merged_cells(ws)
 
-    # E. Réajustement des largeurs de colonnes
+    # E. Réajustement des largeurs de colonnes au contenu réel (en ignorant les cellules fusionnées)
     try:
+        merged_coords = set()
+        for m_range in ws.merged_cells.ranges:
+            for r_m in range(m_range.min_row, m_range.max_row + 1):
+                for c_m in range(m_range.min_col, m_range.max_col + 1):
+                    merged_coords.add((r_m, c_m))
+
         for col in ws.columns:
             max_len = 0
             for cell in col:
-                val_str = str(cell.value or '')
+                if (cell.row, cell.column) in merged_coords:
+                    continue
                 if cell.number_format and "DH" in cell.number_format and isinstance(cell.value, (int, float)):
                     val_str = f"{cell.value:,.2f} DH"
-                max_len = max(max_len, len(val_str))
+                else:
+                    val_str = str(cell.value or '')
+                for line in val_str.splitlines():
+                    max_len = max(max_len, len(line.strip()))
             col_letter = get_column_letter(col[0].column)
-            ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
+            ws.column_dimensions[col_letter].width = min(max(max_len + 2, 6), 42)
     except Exception as e:
         logger.debug("Ajustement des largeurs colonnes ignoré : %s", e)
 

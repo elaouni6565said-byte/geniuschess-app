@@ -633,18 +633,7 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
         gt_prof.number_format = '#,##0.00 "DH"'
         gt_prof.border = BORDER_TOTAL
 
-    # Auto-adjust column widths
-    for col in ws.columns:
-        max_len = 0
-        for cell in col:
-            val_str = str(cell.value or '')
-            if cell.number_format and "DH" in cell.number_format and isinstance(cell.value, (int, float)):
-                val_str = f"{cell.value:,.2f} DH"
-            max_len = max(max_len, len(val_str))
-        col_letter = get_column_letter(col[0].column)
-        ws.column_dimensions[col_letter].width = max(max_len + 4, 13)
-
-    # Système de vérification et correction automatique de la feuille (lignes et colonnes)
+    # Système de vérification, nettoyage et ajustement exact des largeurs de colonnes au contenu
     audit_and_correct_worksheet(ws, candidate_header_row=3)
 
     buffer = io.BytesIO()
