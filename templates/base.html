@@ -153,6 +153,9 @@
                     <li class="nav-item {% if request.resolver_match.url_name == 'payments' %}active{% endif %}">
                         <a href="{% url 'portal:payments' %}">💳 {% trans "nav.payments" %}</a>
                     </li>
+                    <li class="nav-item {% if 'logbook' in request.resolver_match.url_name %}active{% endif %}">
+                        <a href="{% url 'portal:logbook' %}">📓 {% if CURRENT_LANG == 'ar' %}دفتر التتبع{% else %}Carnet de Suivi{% endif %}</a>
+                    </li>
                     <li class="nav-item {% if request.resolver_match.url_name == 'trainer_space' %}active{% endif %}">
                         <a href="{% url 'portal:trainer_space' %}">👨‍🏫 {% if CURRENT_LANG == 'ar' %}فضاء المدربين{% else %}Espace Formateur{% endif %}</a>
                     </li>
@@ -164,6 +167,9 @@
                     </li>
                     <li class="nav-item {% if request.resolver_match.url_name == 'trainer_space' %}active{% endif %}">
                         <a href="{% url 'portal:trainer_space' %}">👨‍🏫 {% if CURRENT_LANG == 'ar' %}فضاء المدربين{% else %}Espace Formateur{% endif %}</a>
+                    </li>
+                    <li class="nav-item {% if 'logbook' in request.resolver_match.url_name %}active{% endif %}">
+                        <a href="{% url 'portal:logbook' %}">📓 {% if CURRENT_LANG == 'ar' %}دفتر التتبع{% else %}Carnet de Suivi{% endif %}</a>
                     </li>
                 {% elif request.user.is_authenticated and request.user.is_parent_role %}
                     <li class="nav-item active">

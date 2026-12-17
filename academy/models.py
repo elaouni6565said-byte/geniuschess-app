@@ -498,3 +498,71 @@ class SessionMedia(models.Model):
         return f"{type_str} {self.title} ({self.session_date})"
 
 
+class SessionLog(models.Model):
+    """
+    Cahier de séances réalisées par groupe (thème étudié, exercices, travail à la maison).
+    """
+    SESSION_TYPE_CHOICES = [
+        ('normal', 'Cours normal / حصة عادية'),
+        ('evaluation', 'Évaluation / تقييم'),
+        ('tournament', 'Tournoi interne / دوري داخلي'),
+        ('revision', 'Révision / مراجعة'),
+    ]
+
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="session_logs", verbose_name="Groupe")
+    schedule = models.ForeignKey(SessionSchedule, on_delete=models.SET_NULL, null=True, blank=True, related_name="session_logs", verbose_name="Créneau horaire")
+    date = models.DateField(default=date.today, verbose_name="Date de la séance")
+    session_type = models.CharField(max_length=20, choices=SESSION_TYPE_CHOICES, default='normal', verbose_name="Type de séance")
+    topic = models.CharField(max_length=255, verbose_name="Thème / Leçon du jour")
+    content = models.TextField(blank=True, verbose_name="Contenu & exercices réalisés")
+    homework = models.TextField(blank=True, verbose_name="Travail à la maison")
+    trainer_name = models.CharField(max_length=150, blank=True, verbose_name="Formateur")
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_session_logs")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-date', '-created_at']
+        verbose_name = "Séance réalisée"
+        verbose_name_plural = "Cahier des séances réalisées"
+
+    def __str__(self):
+        return f"{self.group.name_fr} — {self.date.strftime('%d/%m/%Y')} : {self.topic}"
+
+
+class StudentEvaluation(models.Model):
+    """
+    Carnet de suivi pédagogique des élèves par étoiles (1 à 5 ★) et commentaire.
+    """
+    EVAL_TYPE_CHOICES = [
+        ('session', 'Séance / حصة'),
+        ('exercise', 'Exercice / تمرين'),
+        ('tournament', 'Tournoi / دوري'),
+        ('behavior', 'Comportement & Participation / السلوك والمشاركة'),
+    ]
+
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="evaluations", verbose_name="Élève")
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="evaluations", verbose_name="Groupe")
+    session_log = models.ForeignKey(SessionLog, on_delete=models.SET_NULL, null=True, blank=True, related_name="evaluations", verbose_name="Séance associée")
+    date = models.DateField(default=date.today, verbose_name="Date")
+    eval_type = models.CharField(max_length=20, choices=EVAL_TYPE_CHOICES, default='session', verbose_name="Type")
+    stars = models.PositiveSmallIntegerField(default=4, verbose_name="Étoiles (1 à 5)")
+    comment = models.TextField(blank=True, verbose_name="Commentaire pédagogique")
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_evaluations")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-date', '-created_at']
+        verbose_name = "Évaluation élève"
+        verbose_name_plural = "Carnet de suivi (Étoiles & Commentaires)"
+
+    def get_stars_display(self):
+        val = max(1, min(5, int(self.stars or 1)))
+        return "★" * val + "☆" * (5 - val)
+
+    def __str__(self):
+        return f"{self.student.get_full_name('fr')} ({self.group.name_fr}) — {self.stars}★ ({self.date})"
+
+
+

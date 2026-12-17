@@ -1,0 +1,355 @@
+{% extends "base.html" %}
+{% load gca_tags %}
+
+{% block title %}{% if CURRENT_LANG == 'ar' %}دفتر التتبع البيداغوجي{% else %}Carnet de Suivi & Séances{% endif %} — {% trans "app_name" %}{% endblock %}
+
+{% block content %}
+<div class="page-header" style="margin-bottom: 1.25rem;">
+    <div class="page-header-titles">
+        <h2>📓 {% if CURRENT_LANG == 'ar' %}دفتر تتبع الحصص وتقييم التلاميذ{% else %}Carnet de Suivi — Séances & Évaluations (★){% endif %}</h2>
+        <p>
+            {% if CURRENT_LANG == 'ar' %}
+                تسجيل الحصص المنجزة وملاحظات التلاميذ بالنجوم (1 إلى 5 ★) لكل مجموعة
+            {% else %}
+                Suivi des séances réalisées et évaluations des élèves par étoiles (1 à 5 ★) + commentaires par groupe
+            {% endif %}
+        </p>
+    </div>
+
+    <form method="GET" action="{% url 'portal:logbook' %}" style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+        <label for="logbookGroupSelect" style="font-weight: 700; font-size: 0.85rem; color: var(--primary-navy);">
+            👥 {% if CURRENT_LANG == 'ar' %}المجموعة :{% else %}Groupe :{% endif %}
+        </label>
+        <select id="logbookGroupSelect" name="group" class="search-input" style="min-width: 240px; font-weight: 600;" onchange="this.form.submit()">
+            {% for grp in groups %}
+                <option value="{{ grp.id }}" {% if selected_group and grp.id == selected_group.id %}selected{% endif %}>
+                    {{ grp|trans_field:CURRENT_LANG }} ({{ grp.subject|trans_field:CURRENT_LANG }})
+                </option>
+            {% endfor %}
+        </select>
+    </form>
+</div>
+
+{% if not selected_group %}
+<div class="card" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+    {% if CURRENT_LANG == 'ar' %}لا توجد مجموعات متاحة حالياً.{% else %}Aucun groupe disponible pour le moment.{% endif %}
+</div>
+{% else %}
+
+<style>
+.logbook-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    gap: 1.25rem;
+    align-items: start;
+}
+.star-picker {
+    display: inline-flex;
+    gap: 0.25rem;
+    align-items: center;
+}
+.star-btn {
+    border: 1px solid #CBD5E1;
+    background: #F8FAFC;
+    color: #94A3B8;
+    border-radius: 6px;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.88rem;
+    cursor: pointer;
+    font-weight: 700;
+    transition: all 0.12s ease;
+}
+.star-btn.active {
+    background: #FEF3C7;
+    border-color: #F59E0B;
+    color: #D97706;
+}
+@media (max-width: 1024px) {
+    .logbook-grid {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+
+<div class="logbook-grid">
+    <!-- COLONNE GAUCHE : CAHIER DES SÉANCES RÉALISÉES -->
+    <div>
+        <div class="card" style="border-top: 4px solid #2563EB; margin-bottom: 1.25rem;">
+            <div class="card-header">
+                <h3 class="card-title" style="margin: 0;">
+                    📝 {% if CURRENT_LANG == 'ar' %}تسجيل حصة منجزة{% else %}Enregistrer une séance réalisée{% endif %}
+                </h3>
+            </div>
+            <form method="POST" action="{% url 'portal:logbook_session_add' %}" style="display: flex; flex-direction: column; gap: 0.8rem;">
+                {% csrf_token %}
+                <input type="hidden" name="group_id" value="{{ selected_group.id }}">
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">
+                            📅 {% if CURRENT_LANG == 'ar' %}التاريخ{% else %}Date{% endif %}
+                        </label>
+                        <input type="date" name="date" value="{{ today|date:'Y-m-d' }}" class="search-input" style="width: 100%;" required>
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">
+                            🏷️ {% if CURRENT_LANG == 'ar' %}نوع الحصة{% else %}Type{% endif %}
+                        </label>
+                        <select name="session_type" class="search-input" style="width: 100%;">
+                            {% for val, lbl in session_type_choices %}
+                                <option value="{{ val }}">{{ lbl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">
+                        🎯 {% if CURRENT_LANG == 'ar' %}موضوع الحصة / الدرس *{% else %}Thème / Leçon du jour *{% endif %}
+                    </label>
+                    <input type="text" name="topic" class="search-input" style="width: 100%;" placeholder="{% if CURRENT_LANG == 'ar' %}مثال: النهايات بالملك والبيدق / الافتتاح الإيطالي{% else %}Ex: Finale Roi+Pion, Ouverture Italienne, Capteurs...{% endif %}" required>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">
+                        📖 {% if CURRENT_LANG == 'ar' %}المحتوى والتمارين المنجزة{% else %}Contenu & exercices réalisés{% endif %}
+                    </label>
+                    <textarea name="content" rows="2" class="search-input" style="width: 100%;" placeholder="{% if CURRENT_LANG == 'ar' %}تفاصيل الأنشطة والتطبيقات...{% else %}Détails de la séance, exercices pratiques...{% endif %}"></textarea>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 0.65rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">
+                            🏠 {% if CURRENT_LANG == 'ar' %}واجب منزلي (اختياري){% else %}Travail à la maison (optionnel){% endif %}
+                        </label>
+                        <input type="text" name="homework" class="search-input" style="width: 100%;" placeholder="{% if CURRENT_LANG == 'ar' %}مثال: 5 تمارين تكتيك{% else %}Ex: 5 exercices tactiques{% endif %}">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">
+                            👨‍🏫 {% if CURRENT_LANG == 'ar' %}المؤطر{% else %}Formateur{% endif %}
+                        </label>
+                        <input type="text" name="trainer_name" value="{{ default_trainer }}" class="search-input" style="width: 100%;">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="font-weight: 700;">
+                    💾 {% if CURRENT_LANG == 'ar' %}حفظ الحصة المنجزة{% else %}Enregistrer la séance{% endif %}
+                </button>
+            </form>
+        </div>
+
+        <!-- HISTORIQUE DES SÉANCES RÉALISÉES -->
+        <div class="card">
+            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <h3 class="card-title" style="margin: 0;">
+                    📚 {% if CURRENT_LANG == 'ar' %}سجل الحصص المنجزة{% else %}Historique des séances réalisées{% endif %}
+                </h3>
+                <span class="badge" style="background: #EFF6FF; color: #1D4ED8; font-weight: 700;">{{ session_logs|length }}</span>
+            </div>
+            {% if session_logs %}
+            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                {% for lg in session_logs %}
+                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-inline-start: 4px solid #2563EB; border-radius: 8px; padding: 0.75rem 0.9rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
+                        <div>
+                            <div style="font-size: 0.78rem; color: #475569; font-weight: 700;">
+                                📅 {{ lg.date|date:"d/m/Y" }} • <span style="color: #1D4ED8;">{{ lg.get_session_type_display }}</span>
+                                {% if lg.trainer_name %} • 👨‍🏫 {{ lg.trainer_name }}{% endif %}
+                            </div>
+                            <div style="font-size: 0.95rem; font-weight: 800; color: #0F172A; margin-top: 0.2rem;">
+                                {{ lg.topic }}
+                            </div>
+                        </div>
+                        <form method="POST" action="{% url 'portal:logbook_session_delete' lg.id %}" onsubmit="return confirm('Supprimer cette séance du cahier ?');" style="margin: 0;">
+                            {% csrf_token %}
+                            <button type="submit" style="background: none; border: none; color: #DC2626; cursor: pointer; font-size: 0.85rem;" title="Supprimer">🗑️</button>
+                        </form>
+                    </div>
+                    {% if lg.content %}
+                        <p style="font-size: 0.82rem; color: #334155; margin: 0.35rem 0 0 0;">{{ lg.content }}</p>
+                    {% endif %}
+                    {% if lg.homework %}
+                        <div style="font-size: 0.78rem; color: #92400E; background: #FFFBEB; padding: 0.25rem 0.5rem; border-radius: 6px; margin-top: 0.35rem;">
+                            🏠 <b>{% if CURRENT_LANG == 'ar' %}الواجب:{% else %}Devoir :{% endif %}</b> {{ lg.homework }}
+                        </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p style="text-align: center; color: var(--text-muted); padding: 1.5rem 0; margin: 0;">
+                {% if CURRENT_LANG == 'ar' %}لا توجد حصص مسجلة لهذه المجموعة بعد.{% else %}Aucune séance enregistrée pour ce groupe pour le moment.{% endif %}
+            </p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- COLONNE DROITE : CARNET DE SUIVI DES ÉLÈVES (ÉTOILES 1 à 5 ★ + COMMENTAIRES) -->
+    <div>
+        <div class="card" style="border-top: 4px solid #D97706; margin-bottom: 1.25rem;">
+            <div class="card-header">
+                <h3 class="card-title" style="margin: 0;">
+                    ⭐ {% if CURRENT_LANG == 'ar' %}تقييم التلاميذ بالنجوم (1 إلى 5 ★) والملاحظات{% else %}Évaluer les élèves du groupe (1 à 5 ★ + Commentaire){% endif %}
+                </h3>
+            </div>
+
+            {% if students_rows %}
+            <form method="POST" action="{% url 'portal:logbook_evaluations_save' %}">
+                {% csrf_token %}
+                <input type="hidden" name="group_id" value="{{ selected_group.id }}">
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 0.65rem; margin-bottom: 1rem; background: #FFFBEB; padding: 0.75rem; border-radius: 8px; border: 1px solid #FDE68A;">
+                    <div>
+                        <label style="display: block; font-size: 0.75rem; font-weight: 700; color: #92400E;">📅 {% if CURRENT_LANG == 'ar' %}التاريخ{% else %}Date{% endif %}</label>
+                        <input type="date" name="date" value="{{ today|date:'Y-m-d' }}" class="search-input" style="width: 100%; padding: 0.35rem 0.5rem; font-size: 0.82rem;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.75rem; font-weight: 700; color: #92400E;">🏷️ {% if CURRENT_LANG == 'ar' %}النوع{% else %}Type{% endif %}</label>
+                        <select name="eval_type" class="search-input" style="width: 100%; padding: 0.35rem 0.5rem; font-size: 0.82rem;">
+                            {% for val, lbl in eval_type_choices %}
+                                <option value="{{ val }}">{{ lbl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.75rem; font-weight: 700; color: #92400E;">🔗 {% if CURRENT_LANG == 'ar' %}ربط بحصة (اختياري){% else %}Séance liée (opt.){% endif %}</label>
+                        <select name="session_log_id" class="search-input" style="width: 100%; padding: 0.35rem 0.5rem; font-size: 0.82rem;">
+                            <option value="">-- {% if CURRENT_LANG == 'ar' %}بدون ربط{% else %}Aucune{% endif %} --</option>
+                            {% for lg in session_logs %}
+                                <option value="{{ lg.id }}">{{ lg.date|date:"d/m" }} - {{ lg.topic|truncatechars:24 }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="gca-table" style="font-size: 0.84rem;">
+                        <thead>
+                            <tr>
+                                <th>{% if CURRENT_LANG == 'ar' %}التلميذ{% else %}Élève{% endif %}</th>
+                                <th>{% if CURRENT_LANG == 'ar' %}المعدل{% else %}Moy.{% endif %}</th>
+                                <th>{% if CURRENT_LANG == 'ar' %}النجوم (1-5 ★){% else %}Étoiles (1-5 ★){% endif %}</th>
+                                <th>{% if CURRENT_LANG == 'ar' %}تعليق المؤطر{% else %}Commentaire{% endif %}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in students_rows %}
+                            <tr>
+                                <td style="font-weight: 700; color: #0F172A; white-space: nowrap;">
+                                    {{ row.student|trans_field:CURRENT_LANG }}
+                                    {% if row.last_eval %}
+                                        <div style="font-size: 0.72rem; color: #64748B; font-weight: 500;">
+                                            Dernier: <span style="color: #D97706;">{{ row.last_eval.get_stars_display }}</span>
+                                        </div>
+                                    {% endif %}
+                                </td>
+                                <td style="text-align: center; font-weight: 800; color: #B45309;">
+                                    {% if row.avg_stars %}{{ row.avg_stars }} ★{% else %}—{% endif %}
+                                </td>
+                                <td>
+                                    <input type="hidden" name="stars_{{ row.student.id }}" id="stars_input_{{ row.student.id }}" value="">
+                                    <div class="star-picker" data-student="{{ row.student.id }}">
+                                        {% for n in "12345" %}
+                                            <button type="button" class="star-btn" data-val="{{ n }}" onclick="setStudentStars('{{ row.student.id }}', {{ n }})">{{ n }}★</button>
+                                        {% endfor %}
+                                    </div>
+                                </td>
+                                <td>
+                                    <input type="text" name="comment_{{ row.student.id }}" class="search-input" style="width: 100%; padding: 0.35rem 0.55rem; font-size: 0.82rem;" placeholder="{% if CURRENT_LANG == 'ar' %}ملاحظة...{% else %}Observation pédagogique...{% endif %}">
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; margin-top: 1rem;">
+                    <button type="submit" class="btn btn-primary" style="background: #D97706; border-color: #D97706; font-weight: 700;">
+                        ⭐ {% if CURRENT_LANG == 'ar' %}حفظ التقييمات المحددة{% else %}Enregistrer les évaluations saisies{% endif %}
+                    </button>
+                </div>
+            </form>
+            {% else %}
+            <p style="text-align: center; color: var(--text-muted); padding: 1.5rem 0; margin: 0;">
+                {% if CURRENT_LANG == 'ar' %}لا يوجد تلاميذ نشطون في هذه المجموعة.{% else %}Aucun élève actif dans ce groupe.{% endif %}
+            </p>
+            {% endif %}
+        </div>
+
+        <!-- HISTORIQUE DES ÉVALUATIONS DU GROUPE -->
+        <div class="card">
+            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <h3 class="card-title" style="margin: 0;">
+                    📋 {% if CURRENT_LANG == 'ar' %}آخر التقييمات والملاحظات{% else %}Historique des évaluations du groupe{% endif %}
+                </h3>
+                <span class="badge" style="background: #FEF3C7; color: #92400E; font-weight: 700;">{{ recent_evaluations|length }}</span>
+            </div>
+            {% if recent_evaluations %}
+            <div class="table-responsive">
+                <table class="gca-table" style="font-size: 0.83rem;">
+                    <thead>
+                        <tr>
+                            <th>{% if CURRENT_LANG == 'ar' %}التاريخ{% else %}Date{% endif %}</th>
+                            <th>{% if CURRENT_LANG == 'ar' %}التلميذ{% else %}Élève{% endif %}</th>
+                            <th>{% if CURRENT_LANG == 'ar' %}التقييم{% else %}Étoiles{% endif %}</th>
+                            <th>{% if CURRENT_LANG == 'ar' %}التعليق{% else %}Commentaire{% endif %}</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ev in recent_evaluations %}
+                        <tr>
+                            <td style="white-space: nowrap; color: #475569;">{{ ev.date|date:"d/m/Y" }}</td>
+                            <td style="font-weight: 700;">{{ ev.student|trans_field:CURRENT_LANG }}</td>
+                            <td style="color: #D97706; font-weight: 800; white-space: nowrap;">{{ ev.get_stars_display }}</td>
+                            <td>
+                                {{ ev.comment|default:"—" }}
+                                {% if ev.session_log %}
+                                    <div style="font-size: 0.72rem; color: #2563EB;">📝 {{ ev.session_log.topic }}</div>
+                                {% endif %}
+                            </td>
+                            <td style="text-align: center;">
+                                <form method="POST" action="{% url 'portal:logbook_evaluation_delete' ev.id %}" onsubmit="return confirm('Supprimer cette évaluation ?');" style="margin: 0;">
+                                    {% csrf_token %}
+                                    <button type="submit" style="background: none; border: none; color: #DC2626; cursor: pointer;" title="Supprimer">🗑️</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p style="text-align: center; color: var(--text-muted); padding: 1.5rem 0; margin: 0;">
+                {% if CURRENT_LANG == 'ar' %}لا توجد تقييمات مسجلة بعد.{% else %}Aucune évaluation enregistrée pour le moment.{% endif %}
+            </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+function setStudentStars(studentId, val) {
+    var input = document.getElementById('stars_input_' + studentId);
+    if (!input) return;
+    if (String(input.value) === String(val)) {
+        input.value = '';
+        val = 0;
+    } else {
+        input.value = val;
+    }
+    var picker = document.querySelector('.star-picker[data-student="' + studentId + '"]');
+    if (!picker) return;
+    var btns = picker.querySelectorAll('.star-btn');
+    btns.forEach(function(b) {
+        var bVal = parseInt(b.getAttribute('data-val'), 10);
+        if (val > 0 && bVal <= val) {
+            b.classList.add('active');
+        } else {
+            b.classList.remove('active');
+        }
+    });
+}
+</script>
+{% endif %}
+{% endblock %}

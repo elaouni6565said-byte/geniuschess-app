@@ -84,4 +84,11 @@ urlpatterns = [
     path('manifest.webmanifest', views.pwa_manifest_view, name='pwa_manifest'),
     path('manifest.json', views.pwa_manifest_view, name='pwa_manifest_json'),
     path('service-worker.js', views.pwa_service_worker_view, name='pwa_service_worker'),
+
+    # Carnet de Suivi Pédagogique (Séances Réalisées & Étoiles 1-5 + Commentaires)
+    path('logbook/', views.logbook_view, name='logbook'),
+    path('logbook/session/add/', views.logbook_session_add_view, name='logbook_session_add'),
+    path('logbook/session/<int:log_id>/delete/', views.logbook_session_delete_view, name='logbook_session_delete'),
+    path('logbook/evaluations/save/', views.logbook_evaluations_save_view, name='logbook_evaluations_save'),
+    path('logbook/evaluation/<int:eval_id>/delete/', views.logbook_evaluation_delete_view, name='logbook_evaluation_delete'),
 ]

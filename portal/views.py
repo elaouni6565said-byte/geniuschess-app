@@ -4432,3 +4432,215 @@ def pwa_service_worker_view(request):
     response['Service-Worker-Allowed'] = '/'
     response['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     return response
+
+
+# ==============================================================================
+# CARNET DE SUIVI PÉDAGOGIQUE (SÉANCES RÉALISÉES & ÉTOILES 1-5 + COMMENTAIRES)
+# ==============================================================================
+
+def _get_logbook_groups_for_user(user):
+    """Retourne les groupes accessibles pour le carnet de suivi (tous pour admin, assignés pour formateur)."""
+    qs = Group.objects.select_related('subject', 'level').order_by('subject__name_fr', 'name_fr')
+    if user.is_admin_role() or user.is_superuser:
+        return qs
+    trainer_name = (user.get_full_name() or user.username or '').strip()
+    if trainer_name:
+        assigned = qs.filter(
+            Q(schedules__trainer_name_fr__icontains=trainer_name) |
+            Q(schedules__trainer_name_ar__icontains=trainer_name)
+        ).distinct()
+        if assigned.exists():
+            return assigned
+    return qs
+
+
+@trainer_or_admin_required
+def logbook_view(request):
+    from academy.models import SessionLog, StudentEvaluation
+    lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
+    groups = _get_logbook_groups_for_user(request.user)
+
+    group_id = request.GET.get('group')
+    selected_group = None
+    if group_id and group_id.isdigit():
+        selected_group = groups.filter(id=int(group_id)).first()
+    if not selected_group:
+        selected_group = groups.first()
+
+    session_logs = []
+    students_rows = []
+    recent_evaluations = []
+
+    if selected_group:
+        session_logs = list(
+            SessionLog.objects.filter(group=selected_group)
+            .select_related('schedule', 'created_by')
+            .order_by('-date', '-created_at')[:30]
+        )
+        recent_evaluations = list(
+            StudentEvaluation.objects.filter(group=selected_group)
+            .select_related('student', 'session_log', 'created_by')
+            .order_by('-date', '-created_at')[:50]
+        )
+        group_students = list(
+            selected_group.students.filter(active=True).order_by('last_name_fr', 'first_name_fr')
+        )
+        evals_by_student = {}
+        for ev in StudentEvaluation.objects.filter(group=selected_group).order_by('-date', '-created_at'):
+            evals_by_student.setdefault(ev.student_id, []).append(ev)
+
+        for st in group_students:
+            st_evals = evals_by_student.get(st.id, [])
+            avg_stars = round(sum(e.stars for e in st_evals) / len(st_evals), 1) if st_evals else None
+            students_rows.append({
+                'student': st,
+                'eval_count': len(st_evals),
+                'avg_stars': avg_stars,
+                'last_eval': st_evals[0] if st_evals else None,
+            })
+
+    context = {
+        'groups': groups,
+        'selected_group': selected_group,
+        'session_logs': session_logs,
+        'students_rows': students_rows,
+        'recent_evaluations': recent_evaluations,
+        'today': date.today(),
+        'session_type_choices': SessionLog.SESSION_TYPE_CHOICES,
+        'eval_type_choices': StudentEvaluation.EVAL_TYPE_CHOICES,
+        'default_trainer': request.user.get_full_name() or request.user.username,
+    }
+    return render(request, 'portal/logbook.html', context)
+
+
+@trainer_or_admin_required
+@require_POST
+def logbook_session_add_view(request):
+    from academy.models import SessionLog
+    lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
+    groups = _get_logbook_groups_for_user(request.user)
+
+    group_id = request.POST.get('group_id')
+    group = get_object_or_404(groups, id=group_id)
+
+    topic = (request.POST.get('topic') or '').strip()
+    if not topic:
+        messages.error(request, "Veuillez saisir le thème / la leçon du jour." if lang == 'fr' else "يرجى إدخال موضوع الحصة.")
+        return redirect(f"/logbook/?group={group.id}")
+
+    date_str = request.POST.get('date')
+    try:
+        log_date = datetime.strptime(date_str, '%Y-%m-%d').date() if date_str else date.today()
+    except ValueError:
+        log_date = date.today()
+
+    session_type = request.POST.get('session_type', 'normal')
+    if session_type not in dict(SessionLog.SESSION_TYPE_CHOICES):
+        session_type = 'normal'
+
+    SessionLog.objects.create(
+        group=group,
+        date=log_date,
+        session_type=session_type,
+        topic=topic,
+        content=(request.POST.get('content') or '').strip(),
+        homework=(request.POST.get('homework') or '').strip(),
+        trainer_name=(request.POST.get('trainer_name') or request.user.get_full_name() or request.user.username).strip(),
+        created_by=request.user,
+    )
+    messages.success(
+        request,
+        f"✓ Séance réalisée enregistrée pour {group.name_fr} ({log_date.strftime('%d/%m/%Y')})."
+        if lang == 'fr' else
+        f"✓ تم تسجيل الحصة المنجزة لمجموعة {group.name_ar}."
+    )
+    return redirect(f"/logbook/?group={group.id}")
+
+
+@trainer_or_admin_required
+@require_POST
+def logbook_session_delete_view(request, log_id):
+    from academy.models import SessionLog
+    groups = _get_logbook_groups_for_user(request.user)
+    log = get_object_or_404(SessionLog, id=log_id, group__in=groups)
+    grp_id = log.group_id
+    log.delete()
+    messages.info(request, "✓ Séance supprimée du cahier.")
+    return redirect(f"/logbook/?group={grp_id}")
+
+
+@trainer_or_admin_required
+@require_POST
+def logbook_evaluations_save_view(request):
+    from academy.models import SessionLog, StudentEvaluation
+    lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
+    groups = _get_logbook_groups_for_user(request.user)
+
+    group_id = request.POST.get('group_id')
+    group = get_object_or_404(groups, id=group_id)
+
+    date_str = request.POST.get('date')
+    try:
+        eval_date = datetime.strptime(date_str, '%Y-%m-%d').date() if date_str else date.today()
+    except ValueError:
+        eval_date = date.today()
+
+    eval_type = request.POST.get('eval_type', 'session')
+    if eval_type not in dict(StudentEvaluation.EVAL_TYPE_CHOICES):
+        eval_type = 'session'
+
+    session_log_id = request.POST.get('session_log_id')
+    session_log = None
+    if session_log_id and session_log_id.isdigit():
+        session_log = SessionLog.objects.filter(id=int(session_log_id), group=group).first()
+
+    saved_count = 0
+    for st in group.students.filter(active=True):
+        stars_raw = request.POST.get(f"stars_{st.id}", "").strip()
+        comment_raw = (request.POST.get(f"comment_{st.id}") or "").strip()
+        if not stars_raw and not comment_raw:
+            continue
+        try:
+            stars_val = max(1, min(5, int(stars_raw))) if stars_raw else 4
+        except ValueError:
+            stars_val = 4
+
+        StudentEvaluation.objects.create(
+            student=st,
+            group=group,
+            session_log=session_log,
+            date=eval_date,
+            eval_type=eval_type,
+            stars=stars_val,
+            comment=comment_raw,
+            created_by=request.user,
+        )
+        saved_count += 1
+
+    if saved_count > 0:
+        messages.success(
+            request,
+            f"✓ {saved_count} évaluation(s) (étoiles & commentaires) enregistrée(s) pour {group.name_fr}."
+            if lang == 'fr' else
+            f"✓ تم تسجيل {saved_count} تقييم(ات) لمجموعة {group.name_ar}."
+        )
+    else:
+        messages.warning(
+            request,
+            "⚠️ Aucune note ou commentaire saisi : sélectionnez des étoiles (1 à 5 ★) pour au moins un élève."
+            if lang == 'fr' else
+            "⚠️ لم يتم إدخال أي تقييم أو ملاحظة."
+        )
+    return redirect(f"/logbook/?group={group.id}")
+
+
+@trainer_or_admin_required
+@require_POST
+def logbook_evaluation_delete_view(request, eval_id):
+    from academy.models import StudentEvaluation
+    groups = _get_logbook_groups_for_user(request.user)
+    ev = get_object_or_404(StudentEvaluation, id=eval_id, group__in=groups)
+    grp_id = ev.group_id
+    ev.delete()
+    messages.info(request, "✓ Évaluation supprimée.")
+    return redirect(f"/logbook/?group={grp_id}")
