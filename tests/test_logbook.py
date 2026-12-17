@@ -78,6 +78,23 @@ def test_logbook_sessions_and_star_evaluations_flow():
     assert "Excellente maîtrise de l&#x27;opposition" in html or "Excellente maîtrise" in html
     assert "5.0 ★" in html or "5,0 ★" in html
 
+    # 5b. Export Excel des leçons et des notes
+    import io
+    import openpyxl
+    resp_exp_lessons = client.get(reverse("portal:logbook_export_excel") + f"?group={grp.id}&mode=lessons")
+    assert resp_exp_lessons.status_code == 200
+    assert resp_exp_lessons["Content-Type"] == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    wb_l = openpyxl.load_workbook(io.BytesIO(resp_exp_lessons.content))
+    txt_l = "\n".join(" ".join(str(c) for c in r if c is not None) for r in wb_l.active.iter_rows(values_only=True))
+    assert "Finale Roi et Pion" in txt_l
+
+    resp_exp_notes = client.get(reverse("portal:logbook_export_excel") + f"?group={grp.id}&mode=notes")
+    assert resp_exp_notes.status_code == 200
+    wb_n = openpyxl.load_workbook(io.BytesIO(resp_exp_notes.content))
+    txt_n = "\n".join(" ".join(str(c) for c in r if c is not None) for r in wb_n.active.iter_rows(values_only=True))
+    assert "Adam Test" in txt_n
+    assert "★★★★★" in txt_n
+
     # 6. Suppression évaluation et séance
     resp_del_ev = client.post(reverse("portal:logbook_evaluation_delete", args=[ev1.id]))
     assert resp_del_ev.status_code == 302

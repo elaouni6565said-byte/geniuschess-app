@@ -4644,3 +4644,37 @@ def logbook_evaluation_delete_view(request, eval_id):
     ev.delete()
     messages.info(request, "✓ Évaluation supprimée.")
     return redirect(f"/logbook/?group={grp_id}")
+
+
+@trainer_or_admin_required
+def logbook_export_excel_view(request):
+    """Exporte en Excel (.xlsx) la liste des leçons (séances) ou des notes (étoiles & commentaires)."""
+    from academy.models import SessionLog, StudentEvaluation
+    from portal.excel_logbook import export_logbook_lessons_to_excel, export_logbook_notes_to_excel
+
+    lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
+    groups = _get_logbook_groups_for_user(request.user)
+    mode = request.GET.get('mode', 'notes')
+    group_id = request.GET.get('group')
+
+    selected_group = None
+    if group_id and group_id.isdigit():
+        selected_group = groups.filter(id=int(group_id)).first()
+
+    if mode == 'lessons':
+        qs = SessionLog.objects.filter(group=selected_group) if selected_group else SessionLog.objects.filter(group__in=groups)
+        qs = qs.select_related('group', 'group__subject').order_by('-date', '-created_at')
+        excel_bytes = export_logbook_lessons_to_excel(qs, group=selected_group, lang=lang)
+        filename = f"GCA_Lecons_Seances_{selected_group.id if selected_group else 'Tous'}_{lang}.xlsx"
+    else:
+        qs = StudentEvaluation.objects.filter(group=selected_group) if selected_group else StudentEvaluation.objects.filter(group__in=groups)
+        qs = qs.select_related('student', 'group', 'group__subject', 'session_log').order_by('-date', '-created_at')
+        excel_bytes = export_logbook_notes_to_excel(qs, group=selected_group, lang=lang)
+        filename = f"GCA_Notes_Etoiles_{selected_group.id if selected_group else 'Tous'}_{lang}.xlsx"
+
+    response = HttpResponse(
+        excel_bytes,
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response

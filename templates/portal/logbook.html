@@ -16,18 +16,28 @@
         </p>
     </div>
 
-    <form method="GET" action="{% url 'portal:logbook' %}" style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
-        <label for="logbookGroupSelect" style="font-weight: 700; font-size: 0.85rem; color: var(--primary-navy);">
-            👥 {% if CURRENT_LANG == 'ar' %}المجموعة :{% else %}Groupe :{% endif %}
-        </label>
-        <select id="logbookGroupSelect" name="group" class="search-input" style="min-width: 240px; font-weight: 600;" onchange="this.form.submit()">
-            {% for grp in groups %}
-                <option value="{{ grp.id }}" {% if selected_group and grp.id == selected_group.id %}selected{% endif %}>
-                    {{ grp|trans_field:CURRENT_LANG }} ({{ grp.subject|trans_field:CURRENT_LANG }})
-                </option>
-            {% endfor %}
-        </select>
-    </form>
+    <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+        <form method="GET" action="{% url 'portal:logbook' %}" style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0;">
+            <label for="logbookGroupSelect" style="font-weight: 700; font-size: 0.85rem; color: var(--primary-navy);">
+                👥 {% if CURRENT_LANG == 'ar' %}المجموعة :{% else %}Groupe :{% endif %}
+            </label>
+            <select id="logbookGroupSelect" name="group" class="search-input" style="min-width: 240px; font-weight: 600;" onchange="this.form.submit()">
+                {% for grp in groups %}
+                    <option value="{{ grp.id }}" {% if selected_group and grp.id == selected_group.id %}selected{% endif %}>
+                        {{ grp|trans_field:CURRENT_LANG }} ({{ grp.subject|trans_field:CURRENT_LANG }})
+                    </option>
+                {% endfor %}
+            </select>
+        </form>
+        {% if selected_group %}
+        <a href="{% url 'portal:logbook_export_excel' %}?group={{ selected_group.id }}&mode=lessons" class="btn btn-secondary btn-sm" style="font-weight: 700; white-space: nowrap;">
+            📥 {% if CURRENT_LANG == 'ar' %}تصدير الدروس (Excel){% else %}Exporter Leçons (Excel){% endif %}
+        </a>
+        <a href="{% url 'portal:logbook_export_excel' %}?group={{ selected_group.id }}&mode=notes" class="btn btn-outline btn-sm" style="background: #FFFBEB; border-color: #F59E0B; color: #92400E; font-weight: 700; white-space: nowrap;">
+            ⭐ {% if CURRENT_LANG == 'ar' %}تصدير النقط (Excel){% else %}Exporter Notes (Excel){% endif %}
+        </a>
+        {% endif %}
+    </div>
 </div>
 
 {% if not selected_group %}

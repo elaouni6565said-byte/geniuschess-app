@@ -91,4 +91,5 @@ urlpatterns = [
     path('logbook/session/<int:log_id>/delete/', views.logbook_session_delete_view, name='logbook_session_delete'),
     path('logbook/evaluations/save/', views.logbook_evaluations_save_view, name='logbook_evaluations_save'),
     path('logbook/evaluation/<int:eval_id>/delete/', views.logbook_evaluation_delete_view, name='logbook_evaluation_delete'),
+    path('logbook/export-excel/', views.logbook_export_excel_view, name='logbook_export_excel'),
 ]
