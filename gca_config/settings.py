@@ -3,11 +3,24 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'gca-genius-chess-academy-bilingual-2026-secret-key'
+# Chargement automatique des variables secrètes depuis .env (si présent)
+_env_file = BASE_DIR / '.env'
+if _env_file.exists():
+    with open(_env_file, 'r', encoding='utf-8') as _f:
+        for _line in _f:
+            _line = _line.strip()
+            if not _line or _line.startswith('#') or '=' not in _line:
+                continue
+            _k, _v = _line.split('=', 1)
+            os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
-DEBUG = True
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'gca-dev-fallback-secret-key-2026')
 
-ALLOWED_HOSTS = ['*']
+DEBUG = os.getenv('DJANGO_DEBUG', 'True').lower() in ('1', 'true', 'yes')
+
+ALLOWED_HOSTS = [
+    h.strip() for h in os.getenv('DJANGO_ALLOWED_HOSTS', '*').split(',') if h.strip()
+]
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -106,8 +119,8 @@ CSRF_TRUSTED_ORIGINS = [
 
 CSRF_FAILURE_VIEW = 'portal.views.csrf_failure_view'
 
-# Code de sécurité financier pour autoriser les opérations de paiement
-ADMIN_FINANCIAL_SECURITY_CODE = '8081'
+# Code de sécurité financier (configuré via .env en production)
+ADMIN_FINANCIAL_SECURITY_CODE = os.getenv('ADMIN_FINANCIAL_SECURITY_CODE', '8081')
 
 # Configuration Mode WhatsApp Automatique
 # Fournisseur actif : 'auto' (Meta Cloud API si configurée, sinon UltraMsg, sinon WAHA), 'meta', 'waha', 'ultramsg'
@@ -123,7 +136,7 @@ WHATSAPP_META_TEMPLATE_REMINDER_AR = os.getenv('WHATSAPP_META_TEMPLATE_REMINDER_
 
 # 2. Passerelle WAHA (WhatsApp HTTP API locale) ou UltraMsg
 WHATSAPP_GATEWAY_URL = os.getenv('WHATSAPP_GATEWAY_URL', 'http://127.0.0.1:3000/api/sendText')
-WHATSAPP_TOKEN = os.getenv('WHATSAPP_TOKEN', 'edff40183779418cbfd267b471253777')
+WHATSAPP_TOKEN = os.getenv('WHATSAPP_TOKEN', '')
 WHATSAPP_SESSION_NAME = os.getenv('WHATSAPP_SESSION_NAME', 'default')
 WHATSAPP_INSTANCE_ID = os.getenv('WHATSAPP_INSTANCE_ID', '')
 
