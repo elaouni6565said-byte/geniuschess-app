@@ -289,10 +289,12 @@ class ParentForm(forms.ModelForm):
             if User.objects.filter(username=username).exists():
                 username = f"{username}_{User.objects.count()}"[:30]
             
+            from django.utils.crypto import get_random_string
+            temp_password = get_random_string(10, allowed_chars='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789')
             user = User.objects.create_user(
                 username=username,
                 email=parent.email or f"{username}@gca.ma",
-                password="Parent@2026",
+                password=temp_password,
                 role="parent",
                 preferred_language=parent.preferred_language or "fr"
             )

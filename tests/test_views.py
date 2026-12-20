@@ -289,6 +289,20 @@ def test_parent_flexible_login_by_name_or_student():
     assert resp7.url == '/parent/'
     client.logout()
 
+    # 8. Partial substring must NOT match (security)
+    resp_partial = client.post('/login/', {'username': 'Ala', 'password': 'Parent@2026'})
+    assert resp_partial.status_code == 200
+
+    # 9. Inactive user must NOT be able to log in even with valid phone/password
+    from academy.models import User as _User
+    karim_user = _User.objects.get(username='karim_alaoui')
+    karim_user.is_active = False
+    karim_user.save(update_fields=['is_active'])
+    resp_inactive = client.post('/login/', {'username': '0661112233', 'password': 'Parent@2026'})
+    assert resp_inactive.status_code == 200
+    karim_user.is_active = True
+    karim_user.save(update_fields=['is_active'])
+
 
 @pytest.mark.django_db
 def test_parent_visit_tracking_for_admin():
@@ -414,14 +428,20 @@ def test_public_family_registration():
     assert sami.school == 'École Paul Cézanne'
     assert sami.grade_level == 'CP'
 
-    # 5. Immediate Login by Phone or Child Name with Parent@2026
-    login_phone = client.post('/login/', {'username': '0677889900', 'password': 'Parent@2026'})
+    # 5. Immediate Login by Phone or Child Name with the generated unique password
+    import re as _re
+    m_pwd = _re.search(r'id="generatedParentPwd"[^>]*>([^<]+)</code>', content_success)
+    assert m_pwd is not None
+    gen_pwd = m_pwd.group(1).strip()
+    assert gen_pwd != 'Parent@2026'
+
+    login_phone = client.post('/login/', {'username': '0677889900', 'password': gen_pwd})
     assert login_phone.status_code == 302
     assert login_phone.url == '/parent/'
 
     client.logout()
 
-    login_child = client.post('/login/', {'username': 'Ines Bennani', 'password': 'Parent@2026'})
+    login_child = client.post('/login/', {'username': 'Ines Bennani', 'password': gen_pwd})
     assert login_child.status_code == 302
     assert login_child.url == '/parent/'
 

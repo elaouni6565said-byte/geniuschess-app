@@ -76,10 +76,18 @@
                 🔑 {% if CURRENT_LANG == 'ar' %}معلومات الدخول لفضاء الأولياء :{% else %}Vos Accès à l'Espace Parents :{% endif %}
             </div>
             <div style="font-size: 0.85rem; color: #78350F; line-height: 1.5;">
-                {% if CURRENT_LANG == 'ar' %}
-                    يمكنكم الدخول عبر كتابة <b>رقم الهاتف</b> أو <b>اسم التلميذ</b>، وكلمة المرور الافتراضية هي: <code style="background: white; padding: 2px 6px; border-radius: 4px; font-weight: bold;">Parent@2026</code>
+                {% if generated_password %}
+                    {% if CURRENT_LANG == 'ar' %}
+                        يمكنكم الدخول عبر كتابة <b>رقم الهاتف</b> أو <b>اسم التلميذ</b>، وكلمة المرور الخاصة بكم هي: <code id="generatedParentPwd" style="background: white; padding: 2px 6px; border-radius: 4px; font-weight: bold;">{{ generated_password }}</code>
+                    {% else %}
+                        Vous pouvez vous connecter en saisissant votre <b>numéro de téléphone</b> ou le <b>nom de votre enfant</b> avec votre mot de passe personnel : <code id="generatedParentPwd" style="background: white; padding: 2px 6px; border-radius: 4px; font-weight: bold;">{{ generated_password }}</code>
+                    {% endif %}
                 {% else %}
-                    Vous pouvez vous connecter en saisissant votre <b>numéro de téléphone</b> ou le <b>nom de votre enfant</b> avec le mot de passe : <code style="background: white; padding: 2px 6px; border-radius: 4px; font-weight: bold;">Parent@2026</code>
+                    {% if CURRENT_LANG == 'ar' %}
+                        يمكنكم الدخول عبر كتابة <b>رقم الهاتف</b> أو <b>اسم التلميذ</b> باستخدام كلمة المرور الخاصة بحسابكم الحالي.
+                    {% else %}
+                        Vous pouvez vous connecter en saisissant votre <b>numéro de téléphone</b> ou le <b>nom de votre enfant</b> avec le mot de passe de votre compte existant.
+                    {% endif %}
                 {% endif %}
             </div>
         </div>

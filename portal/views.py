@@ -1612,18 +1612,13 @@ def login_view(request):
 
         norm_input = normalize_text_for_search(raw_identifier)
 
-        # 3. Look up Parent by Parent Name (French or Arabic) with full unicode normalization
+        # 3. Look up Parent by Parent Name (French or Arabic) - exact normalized match only
         if user is None and norm_input:
             for p in Parent.objects.select_related('user').all():
                 p_norm_fr = normalize_text_for_search(p.full_name_fr)
                 p_norm_ar = normalize_text_for_search(p.full_name_ar)
-                if (norm_input == p_norm_fr or 
-                    norm_input == p_norm_ar or 
-                    norm_input in p_norm_fr or 
-                    p_norm_fr in norm_input or
-                    norm_input in p_norm_ar or 
-                    p_norm_ar in norm_input):
-                    if p.user and p.user.check_password(password):
+                if (norm_input == p_norm_fr and p_norm_fr) or (norm_input == p_norm_ar and p_norm_ar):
+                    if p.user and p.user.is_active and p.user.check_password(password):
                         user = p.user
                         break
 
@@ -1631,11 +1626,11 @@ def login_view(request):
         if user is None and norm_input:
             # Check registration number (matricule)
             st_mat = Student.objects.filter(registration_number__iexact=raw_identifier).select_related('parent__user').first()
-            if st_mat and st_mat.parent and st_mat.parent.user and st_mat.parent.user.check_password(password):
+            if st_mat and st_mat.parent and st_mat.parent.user and st_mat.parent.user.is_active and st_mat.parent.user.check_password(password):
                 user = st_mat.parent.user
 
             if user is None:
-                # Search students by normalized name
+                # Search students by exact normalized full/first/last name
                 for st in Student.objects.select_related('parent__user').all():
                     fr_full = normalize_text_for_search(f"{st.first_name_fr} {st.last_name_fr}")
                     ar_full = normalize_text_for_search(f"{st.first_name_ar} {st.last_name_ar}")
@@ -1643,18 +1638,9 @@ def login_view(request):
                     st_ln_fr = normalize_text_for_search(st.last_name_fr)
                     st_fn_ar = normalize_text_for_search(st.first_name_ar)
                     st_ln_ar = normalize_text_for_search(st.last_name_ar)
-                    
-                    if (norm_input == fr_full or 
-                        norm_input == ar_full or 
-                        norm_input == st_fn_fr or 
-                        norm_input == st_ln_fr or
-                        norm_input == st_fn_ar or 
-                        norm_input == st_ln_ar or
-                        norm_input in fr_full or 
-                        fr_full in norm_input or
-                        norm_input in ar_full or
-                        ar_full in norm_input):
-                        if st.parent and st.parent.user and st.parent.user.check_password(password):
+
+                    if norm_input in (fr_full, ar_full, st_fn_fr, st_ln_fr, st_fn_ar, st_ln_ar):
+                        if st.parent and st.parent.user and st.parent.user.is_active and st.parent.user.check_password(password):
                             user = st.parent.user
                             break
 
@@ -1674,10 +1660,10 @@ def login_view(request):
                 Q(cin__iexact=raw_identifier) |
                 Q(email__iexact=raw_identifier)
             ).select_related('user').first()
-            if parent_contact and parent_contact.user and parent_contact.user.check_password(password):
+            if parent_contact and parent_contact.user and parent_contact.user.is_active and parent_contact.user.check_password(password):
                 user = parent_contact.user
 
-        if user is not None:
+        if user is not None and user.is_active:
             auth_login(request, user)
             # Sync language
             if user.preferred_language:
@@ -2515,16 +2501,19 @@ def register_view(request):
                     parent.save()
 
                 # Création automatique du compte Espace Parent si inexistant
+                generated_password = None
                 if not parent.user:
+                    from django.utils.crypto import get_random_string
                     clean_name = re.sub(r'[^a-zA-Z0-9]+', '_', parent.full_name_fr.strip().lower()).strip('_')
                     username = f"parent_{clean_name}"[:25]
                     if User.objects.filter(username=username).exists():
                         username = f"{username}_{User.objects.count()}"[:30]
 
+                    generated_password = get_random_string(10, allowed_chars='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789')
                     user = User.objects.create_user(
                         username=username,
                         email=parent.email or f"{username}@gca.ma",
-                        password="Parent@2026",
+                        password=generated_password,
                         role="parent",
                         preferred_language=lang
                     )
@@ -2603,6 +2592,7 @@ def register_view(request):
                 return render(request, 'portal/register_success.html', {
                     'parent': parent,
                     'students': created_students,
+                    'generated_password': generated_password,
                     'CURRENT_LANG': lang,
                 })
 
