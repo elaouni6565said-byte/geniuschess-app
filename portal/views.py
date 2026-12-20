@@ -1578,8 +1578,21 @@ def trainer_space_view(request):
 
 
 
+def _get_client_ip(request):
+    xff = request.META.get('HTTP_X_FORWARDED_FOR', '')
+    if xff:
+        return xff.split(',')[0].strip()
+    return request.META.get('REMOTE_ADDR', '0.0.0.0')
+
+
+_AUTH_MAX_ATTEMPTS = 5
+_AUTH_LOCKOUT_SECONDS = 300
+
+
 def login_view(request):
     import re
+    import time
+    from django.core.cache import cache
     lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
     next_url = request.GET.get('next') or request.POST.get('next') or '/'
 
@@ -1592,12 +1605,37 @@ def login_view(request):
             return redirect(next_url if next_url != '/login/' else '/')
 
     error_msg = None
+    http_status = 200
     entered_username = request.GET.get('u', '')
 
     if request.method == 'POST':
+        client_ip = _get_client_ip(request)
+        fail_key = f"gca_login_fail:{client_ip}"
+        lock_key = f"gca_login_lock:{client_ip}"
+        now_ts = time.time()
+        is_locked = bool(cache.get(lock_key)) or (request.session.get('login_lock_until', 0) > now_ts)
+
         raw_identifier = request.POST.get('username', '').strip()
         password = request.POST.get('password', '').strip()
         entered_username = raw_identifier
+
+        if is_locked:
+            http_status = 429
+            error_msg = (
+                "Trop de tentatives échouées. Veuillez patienter 5 minutes avant de réessayer."
+                if lang == 'fr' else
+                "تم تجاوز الحد الأقصى لمحاولات الدخول الفاشلة. يرجى الانتظار 5 دقائق قبل المحاولة مجدداً."
+            )
+            context = {
+                'error_msg': error_msg,
+                'next_url': next_url,
+                'entered_username': entered_username,
+            }
+            response = render(request, 'portal/login.html', context, status=http_status)
+            response['Cache-Control'] = 'no-cache, no-store, must-revalidate, max-age=0'
+            response['Pragma'] = 'no-cache'
+            response['Expires'] = '0'
+            return response
 
         user = None
 
@@ -1664,6 +1702,10 @@ def login_view(request):
                 user = parent_contact.user
 
         if user is not None and user.is_active:
+            cache.delete(fail_key)
+            cache.delete(lock_key)
+            request.session.pop('login_fail_count', None)
+            request.session.pop('login_lock_until', None)
             auth_login(request, user)
             # Sync language
             if user.preferred_language:
@@ -1674,14 +1716,28 @@ def login_view(request):
                 return redirect('portal:trainer_space')
             return redirect(next_url if next_url != '/login/' else '/')
         else:
-            error_msg = get_translation('auth.invalid_credentials', lang=lang)
+            ip_fails = (cache.get(fail_key) or 0) + 1
+            sess_fails = int(request.session.get('login_fail_count', 0)) + 1
+            cache.set(fail_key, ip_fails, _AUTH_LOCKOUT_SECONDS)
+            request.session['login_fail_count'] = sess_fails
+            if ip_fails >= _AUTH_MAX_ATTEMPTS or sess_fails >= _AUTH_MAX_ATTEMPTS:
+                cache.set(lock_key, 1, _AUTH_LOCKOUT_SECONDS)
+                request.session['login_lock_until'] = now_ts + _AUTH_LOCKOUT_SECONDS
+                http_status = 429
+                error_msg = (
+                    "Trop de tentatives échouées. Compte temporairement bloqué pour 5 minutes."
+                    if lang == 'fr' else
+                    "تم تجاوز الحد الأقصى للمحاولات الفاشلة. تم تجميد المحاولة لمدة 5 دقائق."
+                )
+            else:
+                error_msg = get_translation('auth.invalid_credentials', lang=lang)
 
     context = {
         'error_msg': error_msg,
         'next_url': next_url,
         'entered_username': entered_username,
     }
-    response = render(request, 'portal/login.html', context)
+    response = render(request, 'portal/login.html', context, status=http_status)
     response['Cache-Control'] = 'no-cache, no-store, must-revalidate, max-age=0'
     response['Pragma'] = 'no-cache'
     response['Expires'] = '0'
@@ -2740,23 +2796,47 @@ def check_duplicate_payment_ajax_view(request):
 
 def check_financial_auth(request, entered_code=None):
     """
-    Vérifie l'autorisation pour les opérations financières (Paiements).
+    Vérifie l'autorisation pour les opérations financières (Paiements) avec protection anti-bruteforce.
     - Code attendu : ADMIN_FINANCIAL_SECURITY_CODE (par défaut '8081')
     - Si la session financière est déjà déverrouillée, l'opération est autorisée immédiatement.
-    - Dès qu'un code valide est saisi, la session reste déverrouillée pour toute la session de travail.
+    - Limite à 5 essais erronés puis blocage de 5 minutes.
     """
+    import time
     expected_code = str(getattr(settings, 'ADMIN_FINANCIAL_SECURITY_CODE', '8081'))
     session = getattr(request, 'session', None)
     if session is not None and session.get('financial_session_unlocked', False) is True:
         return True, None
 
+    lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
+    now_ts = time.time()
+    if session is not None and session.get('fin_lock_until', 0) > now_ts:
+        lock_msg = (
+            "Trop de tentatives de code financier. Veuillez patienter 5 minutes."
+            if lang == 'fr' else
+            "محاولات كثيرة خاطئة للرمز المالي. يرجى الانتظار 5 دقائق."
+        )
+        return False, lock_msg
+
     code = (entered_code or '').strip()
     if code == expected_code:
         if session is not None:
+            session.pop('fin_fail_count', None)
+            session.pop('fin_lock_until', None)
             session['financial_session_unlocked'] = True
         return True, None
 
-    lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
+    if session is not None and code:
+        fails = int(session.get('fin_fail_count', 0)) + 1
+        session['fin_fail_count'] = fails
+        if fails >= _AUTH_MAX_ATTEMPTS:
+            session['fin_lock_until'] = now_ts + _AUTH_LOCKOUT_SECONDS
+            lock_msg = (
+                "Trop de tentatives de code financier. Veuillez patienter 5 minutes."
+                if lang == 'fr' else
+                "محاولات كثيرة خاطئة للرمز المالي. يرجى الانتظار 5 دقائق."
+            )
+            return False, lock_msg
+
     error_msg = (
         "Code d'autorisation incorrect ! Opération non autorisée."
         if lang == 'fr' else

@@ -1287,6 +1287,56 @@ def test_dashboard_centre_and_coach_shares():
     assert '395,00' in content_ar
 
 
+@pytest.mark.django_db
+def test_bruteforce_lockout_login_and_financial_code():
+    """Verifie le blocage anti-bruteforce apres 5 echecs sur /login/ et sur le code financier."""
+    from django.core.cache import cache
+    from django.test import RequestFactory
+    from portal.views import check_financial_auth
+
+    cache.clear()
+    client = Client()
+    test_ip = "203.0.113.55"
+
+    for i in range(4):
+        r = client.post(
+            '/login/',
+            {'username': 'admin', 'password': f'WRONG_{i}'},
+            HTTP_X_FORWARDED_FOR=test_ip,
+        )
+        assert r.status_code == 200
+
+    # 5e echec -> verrouillage HTTP 429
+    r5 = client.post(
+        '/login/',
+        {'username': 'admin', 'password': 'WRONG_4'},
+        HTTP_X_FORWARDED_FOR=test_ip,
+    )
+    assert r5.status_code == 429
+
+    # 6e tentative meme avec le bon mot de passe reste bloquee
+    r6 = client.post(
+        '/login/',
+        {'username': 'admin', 'password': 'CGAESA65'},
+        HTTP_X_FORWARDED_FOR=test_ip,
+    )
+    assert r6.status_code == 429
+    cache.clear()
+
+    # Test anti-bruteforce sur check_financial_auth
+    rf = RequestFactory()
+    req = rf.post('/payments/add/')
+    req.session = {}
+    for i in range(5):
+        ok, msg = check_financial_auth(req, f"999{i}")
+        assert ok is False
+        assert msg
+    # 6e tentative meme avec le bon code reste bloquee
+    ok6, msg6 = check_financial_auth(req, "8081")
+    assert ok6 is False
+    assert "5 minutes" in msg6 or "5 دقائق" in msg6
+
+
 
 
 
