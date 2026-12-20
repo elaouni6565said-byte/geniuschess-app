@@ -1337,6 +1337,32 @@ def test_bruteforce_lockout_login_and_financial_code():
     assert "5 minutes" in msg6 or "5 دقائق" in msg6
 
 
+@pytest.mark.django_db
+def test_open_redirect_protection():
+    """Verifie que les redirections externes via ?next= ou HTTP_REFERER sont bloquees."""
+    from academy.models import User
+    User.objects.create_superuser(username='admin_redir', password='Pwd!1234', role='admin')
+    client = Client()
+
+    # 1. Open redirect via /login/?next=https://evil.example
+    resp_login = client.post(
+        '/login/?next=https://evil.example/phish',
+        {'username': 'admin_redir', 'password': 'Pwd!1234', 'next': 'https://evil.example/phish'},
+    )
+    assert resp_login.status_code == 302
+    assert resp_login['Location'] == '/'
+
+    # 2. Open redirect via HTTP_REFERER on set_language
+    resp_lang = client.get('/set-language/fr/', HTTP_REFERER='https://evil.example/phish')
+    assert resp_lang.status_code == 302
+    assert resp_lang['Location'] == '/'
+
+    # 3. Same-host relative redirect is still allowed
+    resp_rel = client.get('/set-language/ar/', HTTP_REFERER='/students/')
+    assert resp_rel.status_code == 302
+    assert resp_rel['Location'] == '/students/'
+
+
 
 
 

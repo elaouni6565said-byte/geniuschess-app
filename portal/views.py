@@ -26,6 +26,19 @@ from django.contrib.auth import authenticate, login as auth_login, logout as aut
 from portal.decorators import admin_required, trainer_or_admin_required
 
 
+def _get_safe_redirect_url(request, candidate_url, fallback='/'):
+    """Valide qu'une URL de redirection reste sur le même hôte (anti Open Redirect)."""
+    from django.utils.http import url_has_allowed_host_and_scheme
+    url = (candidate_url or '').strip()
+    if url and url_has_allowed_host_and_scheme(
+        url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return url
+    return fallback
+
+
 def set_language(request, lang):
     """
     Immediately switches application language and persists across:
@@ -39,7 +52,7 @@ def set_language(request, lang):
             request.user.preferred_language = lang
             request.user.save(update_fields=['preferred_language'])
 
-    next_url = request.META.get('HTTP_REFERER', '/')
+    next_url = _get_safe_redirect_url(request, request.META.get('HTTP_REFERER'), '/')
     response = redirect(next_url)
     if lang in SUPPORTED_LANGUAGES:
         response.set_cookie('gca_language', lang, max_age=365*24*60*60, samesite='Lax')
@@ -55,7 +68,7 @@ def set_device_mode(request, mode):
         mode = 'auto'
     
     request.session['gca_device_mode'] = mode
-    next_url = request.META.get('HTTP_REFERER', '/')
+    next_url = _get_safe_redirect_url(request, request.META.get('HTTP_REFERER'), '/')
     response = redirect(next_url)
     response.set_cookie('gca_device_mode', mode, max_age=365*24*60*60, samesite='Lax')
     return response
@@ -1254,7 +1267,7 @@ def unpaid_reminders_send_bulk_view(request):
     else:
         messages.error(request, "Échec de l'envoi des relances. Vérifiez la passerelle WhatsApp." if lang == 'fr' else "فشل إرسال التذكيرات. يرجى التحقق من بوابة واتساب.")
 
-    redirect_url = request.POST.get('next_url', '/payments/unpaid-reminders/')
+    redirect_url = _get_safe_redirect_url(request, request.POST.get('next_url'), '/payments/unpaid-reminders/')
     return redirect(redirect_url)
 
 
@@ -1281,7 +1294,7 @@ def unpaid_reminders_send_single_view(request, invoice_id):
     else:
         messages.error(request, f"Erreur : {res.get('error')}")
 
-    redirect_url = request.POST.get('next_url', '/payments/unpaid-reminders/')
+    redirect_url = _get_safe_redirect_url(request, request.POST.get('next_url'), '/payments/unpaid-reminders/')
     return redirect(redirect_url)
 
 
@@ -1594,7 +1607,7 @@ def login_view(request):
     import time
     from django.core.cache import cache
     lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
-    next_url = request.GET.get('next') or request.POST.get('next') or '/'
+    next_url = _get_safe_redirect_url(request, request.GET.get('next') or request.POST.get('next'), '/')
 
     if request.user.is_authenticated:
         if request.user.is_parent_role():
@@ -2863,7 +2876,7 @@ def financial_lock_session_view(request):
         return redirect('portal:dashboard')
     if next_target == 'payments':
         return redirect('portal:payments')
-    referer = request.META.get('HTTP_REFERER')
+    referer = _get_safe_redirect_url(request, request.META.get('HTTP_REFERER'), '')
     if referer and 'lock-session' not in referer:
         return redirect(referer)
     return redirect('portal:payments')
