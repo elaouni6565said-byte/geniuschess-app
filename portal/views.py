@@ -996,6 +996,7 @@ def payments_list_view(request):
 
 
 @admin_required
+@require_POST
 def invoice_exempt_view(request, invoice_id):
     """
     Exonère une facture spécifique pour un élève (Mois offert, Bourse d'excellence, cas social, etc.).
@@ -1031,6 +1032,7 @@ def invoice_exempt_view(request, invoice_id):
 
 
 @admin_required
+@require_POST
 def invoice_unexempt_view(request, invoice_id):
     """
     Annule l'exonération d'une facture et rétablit le montant dû selon les tarifs et conventions applicables.
@@ -2569,122 +2571,124 @@ def register_view(request):
                 )
 
             if not error_msg:
-                # 3. Création ou association du Parent
+                # 3. Vérifier si un parent avec ce téléphone existe déjà
                 clean_phone = re.sub(r'[^0-9+]', '', parent_phone)
                 phone_suffix = clean_phone[-9:] if len(clean_phone) >= 9 else clean_phone
-                parent = Parent.objects.filter(phone__icontains=phone_suffix).first() if phone_suffix else None
+                existing_parent = Parent.objects.filter(phone__icontains=phone_suffix).first() if phone_suffix else None
 
-                if not parent:
-                    parent = Parent.objects.create(
-                        full_name_fr=parent_name_fr,
-                        full_name_ar=parent_name_ar,
-                        phone=parent_phone,
-                        email=parent_email,
-                        address=parent_address,
-                        preferred_language=lang
+                if existing_parent and normalize_text_for_search(parent_name_fr) != normalize_text_for_search(existing_parent.full_name_fr):
+                    error_msg = (
+                        "Ce numéro de téléphone est déjà associé à un compte parent. Veuillez vous connecter à votre Espace Parents ou contacter l'administration."
+                        if lang == 'fr' else
+                        "رقم الهاتف هذا مسجل مسبقاً لدى حساب ولي أمر. يرجى تسجيل الدخول إلى فضاء الأولياء أو التواصل مع الإدارة."
                     )
                 else:
-                    if parent_email and not parent.email:
-                        parent.email = parent_email
-                    if parent_address and not parent.address:
-                        parent.address = parent_address
-                    parent.save()
-
-                # Création automatique du compte Espace Parent si inexistant
-                generated_password = None
-                if not parent.user:
-                    from django.utils.crypto import get_random_string
-                    clean_name = re.sub(r'[^a-zA-Z0-9]+', '_', parent.full_name_fr.strip().lower()).strip('_')
-                    username = f"parent_{clean_name}"[:25]
-                    if User.objects.filter(username=username).exists():
-                        username = f"{username}_{User.objects.count()}"[:30]
-
-                    generated_password = get_random_string(10, allowed_chars='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789')
-                    user = User.objects.create_user(
-                        username=username,
-                        email=parent.email or f"{username}@gca.ma",
-                        password=generated_password,
-                        role="parent",
-                        preferred_language=lang
-                    )
-                    parent.user = user
-                    parent.save(update_fields=['user'])
-
-                # 4. Création des élèves
-                created_students = []
-                for ch in valid_children:
-                    parts_fr = ch['name_fr'].split()
-                    first_name_fr = parts_fr[0] if parts_fr else ch['name_fr']
-                    last_name_fr = " ".join(parts_fr[1:]) if len(parts_fr) > 1 else ""
-
-                    parts_ar = ch['name_ar'].split()
-                    first_name_ar = parts_ar[0] if parts_ar else ch['name_ar']
-                    last_name_ar = " ".join(parts_ar[1:]) if len(parts_ar) > 1 else ""
-
-                    count = Student.objects.count() + 1
-                    reg = f"GCA-2026-{count:03d}"
-                    while Student.objects.filter(registration_number=reg).exists():
-                        count += 1
-                        reg = f"GCA-2026-{count:03d}"
-
-                    try:
-                        bdate = datetime.datetime.strptime(ch['birth_date'], '%Y-%m-%d').date()
-                    except (ValueError, TypeError):
-                        bdate = None
-
-                    # Contrôle anti-doublon d'inscription pour l'enfant
-                    existing_st = Student.objects.filter(
-                        parent=parent,
-                        first_name_fr__iexact=first_name_fr,
-                        last_name_fr__iexact=last_name_fr
-                    ).first()
-                    if not existing_st and bdate:
-                        existing_st = Student.objects.filter(
-                            parent=parent,
-                            birth_date=bdate
-                        ).filter(
-                            Q(first_name_fr__iexact=first_name_fr) | Q(first_name_ar__iexact=first_name_ar)
-                        ).first()
-
-                    if existing_st:
-                        # Élève déjà inscrit : mise à jour des informations si nécessaire (pas de doublon)
-                        updated = False
-                        if ch.get('school') and not existing_st.school:
-                            existing_st.school = ch['school']
-                            updated = True
-                        if ch.get('grade_level') and not existing_st.grade_level:
-                            existing_st.grade_level = ch['grade_level']
-                            updated = True
-                        if updated:
-                            existing_st.save()
-                        created_students.append(existing_st)
+                    if existing_parent:
+                        parent = existing_parent
                     else:
+                        parent = Parent.objects.create(
+                            full_name_fr=parent_name_fr,
+                            full_name_ar=parent_name_ar,
+                            phone=parent_phone,
+                            email=parent_email,
+                            address=parent_address,
+                            preferred_language=lang
+                        )
+
+                    # Création automatique du compte Espace Parent si inexistant
+                    generated_password = None
+                    if not parent.user:
+                        from django.utils.crypto import get_random_string
+                        clean_name = re.sub(r'[^a-zA-Z0-9]+', '_', parent.full_name_fr.strip().lower()).strip('_')
+                        username = f"parent_{clean_name}"[:25]
+                        if User.objects.filter(username=username).exists():
+                            username = f"{username}_{User.objects.count()}"[:30]
+
+                        generated_password = get_random_string(10, allowed_chars='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789')
+                        user = User.objects.create_user(
+                            username=username,
+                            email=parent.email or f"{username}@gca.ma",
+                            password=generated_password,
+                            role="parent",
+                            preferred_language=lang
+                        )
+                        parent.user = user
+                        parent.save(update_fields=['user'])
+
+                    # 4. Création des élèves
+                    created_students = []
+                    for ch in valid_children:
+                        parts_fr = ch['name_fr'].split()
+                        first_name_fr = parts_fr[0] if parts_fr else ch['name_fr']
+                        last_name_fr = " ".join(parts_fr[1:]) if len(parts_fr) > 1 else ""
+
+                        parts_ar = ch['name_ar'].split()
+                        first_name_ar = parts_ar[0] if parts_ar else ch['name_ar']
+                        last_name_ar = " ".join(parts_ar[1:]) if len(parts_ar) > 1 else ""
+
                         count = Student.objects.count() + 1
                         reg = f"GCA-2026-{count:03d}"
                         while Student.objects.filter(registration_number=reg).exists():
                             count += 1
                             reg = f"GCA-2026-{count:03d}"
 
-                        st = Student.objects.create(
-                            registration_number=reg,
-                            first_name_fr=first_name_fr,
-                            last_name_fr=last_name_fr,
-                            first_name_ar=first_name_ar,
-                            last_name_ar=last_name_ar,
-                            birth_date=bdate,
-                            school=ch['school'],
-                            grade_level=ch['grade_level'],
-                            parent=parent,
-                            active=True
-                        )
-                        created_students.append(st)
+                        try:
+                            bdate = datetime.datetime.strptime(ch['birth_date'], '%Y-%m-%d').date()
+                        except (ValueError, TypeError):
+                            bdate = None
 
-                return render(request, 'portal/register_success.html', {
-                    'parent': parent,
-                    'students': created_students,
-                    'generated_password': generated_password,
-                    'CURRENT_LANG': lang,
-                })
+                        # Contrôle anti-doublon d'inscription pour l'enfant
+                        existing_st = Student.objects.filter(
+                            parent=parent,
+                            first_name_fr__iexact=first_name_fr,
+                            last_name_fr__iexact=last_name_fr
+                        ).first()
+                        if not existing_st and bdate:
+                            existing_st = Student.objects.filter(
+                                parent=parent,
+                                birth_date=bdate
+                            ).filter(
+                                Q(first_name_fr__iexact=first_name_fr) | Q(first_name_ar__iexact=first_name_ar)
+                            ).first()
+
+                        if existing_st:
+                            updated = False
+                            if ch.get('school') and not existing_st.school:
+                                existing_st.school = ch['school']
+                                updated = True
+                            if ch.get('grade_level') and not existing_st.grade_level:
+                                existing_st.grade_level = ch['grade_level']
+                                updated = True
+                            if updated:
+                                existing_st.save()
+                            created_students.append(existing_st)
+                        else:
+                            count = Student.objects.count() + 1
+                            reg = f"GCA-2026-{count:03d}"
+                            while Student.objects.filter(registration_number=reg).exists():
+                                count += 1
+                                reg = f"GCA-2026-{count:03d}"
+
+                            st = Student.objects.create(
+                                registration_number=reg,
+                                first_name_fr=first_name_fr,
+                                last_name_fr=last_name_fr,
+                                first_name_ar=first_name_ar,
+                                last_name_ar=last_name_ar,
+                                birth_date=bdate,
+                                school=ch['school'],
+                                grade_level=ch['grade_level'],
+                                parent=parent,
+                                active=True
+                            )
+                            created_students.append(st)
+
+                    return render(request, 'portal/register_success.html', {
+                        'parent': parent,
+                        'students': created_students,
+                        'generated_password': generated_password,
+                        'CURRENT_LANG': lang,
+                    })
 
     return render(request, 'portal/register.html', {
         'error_msg': error_msg,

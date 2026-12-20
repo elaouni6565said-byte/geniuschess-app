@@ -517,10 +517,16 @@
                 return st.normalized.indexOf(q) !== -1;
             });
 
+            var escHtml = function(v) {
+                return String(v == null ? '' : v)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            };
+
             if (matches.length === 0) {
                 var noResText = "{{ CURRENT_LANG }}" === "ar"
-                    ? "❌ لا توجد أي نتيجة مطابقة لـ '" + query + "'"
-                    : "❌ Aucun élève ne correspond à '" + query + "'";
+                    ? "❌ لا توجد أي نتيجة مطابقة لـ '" + escHtml(query) + "'"
+                    : "❌ Aucun élève ne correspond à '" + escHtml(query) + "'";
                 searchDropdown.innerHTML = '<div style="padding: 0.75rem; text-align: center; color: #9CA3AF; font-size: 0.85rem;">' + noResText + '</div>';
                 searchDropdown.style.display = "block";
                 return;
@@ -528,8 +534,8 @@
 
             var html = "";
             matches.slice(0, 30).forEach(function(item) {
-                html += '<div class="student-search-item" data-id="' + item.id + '" style="padding: 0.6rem 0.85rem; border-bottom: 1px solid #F1F5F9; cursor: pointer; font-size: 0.86rem; transition: background 0.15s ease;" onmouseover="this.style.background=\'#EFF6FF\'" onmouseout="this.style.background=\'white\'">' +
-                        item.text +
+                html += '<div class="student-search-item" data-id="' + escHtml(item.id) + '" style="padding: 0.6rem 0.85rem; border-bottom: 1px solid #F1F5F9; cursor: pointer; font-size: 0.86rem; transition: background 0.15s ease;" onmouseover="this.style.background=\'#EFF6FF\'" onmouseout="this.style.background=\'white\'">' +
+                        escHtml(item.text) +
                         '</div>';
             });
 
@@ -737,11 +743,16 @@
 
                         // Liste des paiements existants
                         if (dupUl && data.existing_payments && data.existing_payments.length > 0) {
+                            var escDup = function(v) {
+                                return String(v == null ? '' : v)
+                                    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                                    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                            };
                             dupUl.innerHTML = "";
                             data.existing_payments.forEach(function(item) {
                                 var li = document.createElement("li");
                                 li.style.marginBottom = "4px";
-                                li.innerHTML = "<b>#" + item.receipt_number + "</b> (" + item.payment_date + ") : <b>" + item.amount + " DH</b> (" + item.payment_method + ")";
+                                li.innerHTML = "<b>#" + escDup(item.receipt_number) + "</b> (" + escDup(item.payment_date) + ") : <b>" + escDup(item.amount) + " DH</b> (" + escDup(item.payment_method) + ")";
                                 dupUl.appendChild(li);
                             });
                             if (dupListContainer) dupListContainer.style.display = "block";

@@ -2,6 +2,7 @@ import io
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
+from portal.excel_export import sanitize_excel_cell
 from portal.excel_validator import audit_and_correct_worksheet
 
 NAVY_FILL = PatternFill(start_color="001B57", end_color="001B57", fill_type="solid")
@@ -74,7 +75,7 @@ def export_logbook_lessons_to_excel(session_logs_qs, group=None, lang="fr"):
             lg.trainer_name or "-",
         ]
         for col_num, val in enumerate(vals, 1):
-            c = ws.cell(row=row_idx, column=col_num, value=val)
+            c = ws.cell(row=row_idx, column=col_num, value=sanitize_excel_cell(val))
             c.font = BOLD_DATA_FONT if col_num == 5 else DATA_FONT
             c.border = BORDER_THIN
             c.alignment = Alignment(horizontal="center", vertical="center") if col_num == 1 else align_data
@@ -149,7 +150,7 @@ def export_logbook_notes_to_excel(evaluations_qs, group=None, lang="fr"):
             ev.comment or "-",
         ]
         for col_num, val in enumerate(vals, 1):
-            c = ws.cell(row=row_idx, column=col_num, value=val)
+            c = ws.cell(row=row_idx, column=col_num, value=sanitize_excel_cell(val))
             c.border = BORDER_THIN
             if col_num in (1, 2, 7, 8):
                 c.alignment = Alignment(horizontal="center", vertical="center")

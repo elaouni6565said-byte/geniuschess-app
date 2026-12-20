@@ -9,6 +9,13 @@ from portal.excel_validator import (
     audit_and_correct_worksheet,
 )
 
+
+def sanitize_excel_cell(val):
+    """Neutralise l'injection de formules Excel (=, +, -, @, tab, CR) dans les chaînes."""
+    if isinstance(val, str) and val and val[0] in ('=', '+', '-', '@', '\t', '\r'):
+        return "'" + val
+    return val
+
 NAVY_FILL = PatternFill(start_color="001B57", end_color="001B57", fill_type="solid")
 RED_FILL = PatternFill(start_color="991B1B", end_color="991B1B", fill_type="solid")
 GREEN_FILL = PatternFill(start_color="047857", end_color="047857", fill_type="solid")
@@ -182,7 +189,7 @@ def export_students_to_excel(students_queryset, lang="fr"):
 
         for col_num, val in enumerate(row_values, 1):
             cell = ws.cell(row=row_idx, column=col_num)
-            cell.value = val
+            cell.value = sanitize_excel_cell(val)
             cell.font = DATA_FONT
             cell.border = BORDER_THIN
             if col_num == 5:
@@ -335,7 +342,7 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
 
         for col_num, val in enumerate(row_values, 1):
             cell = ws.cell(row=row_idx, column=col_num)
-            cell.value = val
+            cell.value = sanitize_excel_cell(val)
             cell.font = DATA_FONT
             cell.border = BORDER_THIN
             if col_num in (7, 9, 10):
@@ -465,7 +472,7 @@ def export_paid_payments_to_excel(payments_queryset, unpaid_invoices_queryset=No
 
             for col_num, val in enumerate(row_values, 1):
                 cell = ws.cell(row=row_idx, column=col_num)
-                cell.value = val
+                cell.value = sanitize_excel_cell(val)
                 cell.font = DATA_FONT
                 cell.border = BORDER_THIN
                 if col_num in (7, 9, 10):
@@ -700,7 +707,7 @@ def export_unpaid_invoices_to_excel(invoices_queryset, lang="fr"):
 
         for col_num, val in enumerate(row_values, 1):
             cell = ws.cell(row=row_idx, column=col_num)
-            cell.value = val
+            cell.value = sanitize_excel_cell(val)
             cell.font = DATA_FONT
             cell.border = BORDER_THIN
             if col_num == 6:

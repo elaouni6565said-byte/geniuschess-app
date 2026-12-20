@@ -1379,6 +1379,46 @@ def test_register_honeypot_blocks_bots():
     assert resp.status_code == 400
 
 
+@pytest.mark.django_db
+def test_register_rejects_existing_parent_phone():
+    """Verifie qu'une inscription publique ne rattache pas anonymement un enfant a un parent existant."""
+    from academy.models import Parent
+    Parent.objects.create(full_name_fr='Existing Parent', full_name_ar='ولي أمر', phone='0612345678')
+    client = Client()
+    resp = client.post('/register/?lang=fr', {
+        'parent_name_fr': 'Intruder Name',
+        'parent_name_ar': 'اسم',
+        'parent_phone': '0612345678',
+        'child_name_fr[]': ['New Kid'],
+        'child_name_ar[]': ['طفل'],
+        'child_birth_date[]': ['2017-01-01'],
+    })
+    assert resp.status_code == 200
+    assert 'déjà associé' in resp.content.decode('utf-8')
+
+
+def test_excel_formula_injection_sanitization():
+    """Verifie que les formules Excel (=, +, -, @) sont neutralisees dans les exports."""
+    from portal.excel_export import sanitize_excel_cell
+    assert sanitize_excel_cell('=CMD|" /C calc"!A0') == '\'=CMD|" /C calc"!A0'
+    assert sanitize_excel_cell('+1+1') == "'+1+1"
+    assert sanitize_excel_cell('-2+3') == "'-2+3"
+    assert sanitize_excel_cell('@SUM(1,1)') == "'@SUM(1,1)"
+    assert sanitize_excel_cell('Adam Test') == 'Adam Test'
+    assert sanitize_excel_cell(250.0) == 250.0
+
+
+@pytest.mark.django_db
+def test_invoice_exempt_requires_post():
+    """Verifie que les vues d'exoneration de facture refusent GET (405)."""
+    from academy.models import User
+    admin = User.objects.create_superuser(username='admin_ex_post', password='pwd', role='admin')
+    client = Client()
+    client.force_login(admin)
+    resp = client.get('/payments/invoices/1/exempt/')
+    assert resp.status_code == 405
+
+
 
 
 
