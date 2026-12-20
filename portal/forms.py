@@ -299,6 +299,7 @@ class ParentForm(forms.ModelForm):
                 preferred_language=parent.preferred_language or "fr"
             )
             parent.user = user
+            parent._generated_password = temp_password
 
         if commit:
             parent.save()

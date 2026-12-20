@@ -48,6 +48,7 @@ urlpatterns = [
     path('parents/add/', views.parent_create_view, name='parent_add'),
     path('parents/<int:parent_id>/edit/', views.parent_edit_view, name='parent_edit'),
     path('parents/<int:parent_id>/delete/', views.parent_delete_view, name='parent_delete'),
+    path('parents/<int:parent_id>/reset-password/', views.parent_reset_password_view, name='parent_reset_password'),
 
     # Activités & Groupes CRUD
     path('activities/', views.activities_list_view, name='activities_list'),

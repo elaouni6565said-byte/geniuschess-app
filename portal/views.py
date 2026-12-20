@@ -2009,7 +2009,12 @@ def parent_create_view(request):
         if form.is_valid():
             parent = form.save()
             msg = get_translation('crud.created_success', lang=lang)
-            messages.success(request, f"✓ {msg} ({parent.full_name_fr} / {parent.full_name_ar})")
+            gen_pwd = getattr(parent, '_generated_password', None)
+            pwd_info = (
+                (f" — Mot de passe généré : {gen_pwd}" if lang == 'fr' else f" — كلمة المرور المؤقتة : {gen_pwd}")
+                if gen_pwd else ""
+            )
+            messages.success(request, f"✓ {msg} ({parent.full_name_fr} / {parent.full_name_ar}){pwd_info}")
             return redirect('portal:parents_list')
     else:
         form = ParentForm()
@@ -2065,6 +2070,43 @@ def parent_delete_view(request, parent_id):
         'cancel_url': '/parents/',
     }
     return render(request, 'portal/confirm_delete.html', context)
+
+
+@admin_required
+@require_POST
+def parent_reset_password_view(request, parent_id):
+    """Génère un nouveau mot de passe aléatoire pour le compte Espace Parent et l'affiche à l'admin."""
+    import re
+    from django.utils.crypto import get_random_string
+    lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
+    parent = get_object_or_404(Parent.objects.select_related('user'), id=parent_id)
+    new_pwd = get_random_string(10, allowed_chars='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789')
+
+    if parent.user:
+        parent.user.set_password(new_pwd)
+        parent.user.save(update_fields=['password'])
+    else:
+        clean_name = re.sub(r'[^a-zA-Z0-9]+', '_', parent.full_name_fr.strip().lower()).strip('_')
+        username = f"parent_{clean_name}"[:25]
+        if User.objects.filter(username=username).exists():
+            username = f"{username}_{User.objects.count()}"[:30]
+        user = User.objects.create_user(
+            username=username,
+            email=parent.email or f"{username}@gca.ma",
+            password=new_pwd,
+            role="parent",
+            preferred_language=parent.preferred_language or "fr",
+        )
+        parent.user = user
+        parent.save(update_fields=['user'])
+
+    messages.success(
+        request,
+        f"🔑 Nouveau mot de passe pour {parent.full_name_fr} : {new_pwd}"
+        if lang == 'fr' else
+        f"🔑 كلمة المرور الجديدة لولي الأمر {parent.full_name_ar} : {new_pwd}"
+    )
+    return redirect('portal:parents_list')
 
 
 # ==========================================

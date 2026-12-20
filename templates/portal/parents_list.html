@@ -92,6 +92,12 @@
                             <a href="{% url 'portal:parent_edit' p.id %}" class="btn btn-secondary btn-sm" title="{% trans 'crud.edit' %}">
                                 ✏️
                             </a>
+                            <form method="POST" action="{% url 'portal:parent_reset_password' p.id %}" onsubmit="return confirm('{% if CURRENT_LANG == 'ar' %}إعادة تعيين كلمة مرور ولي الأمر؟{% else %}Générer un nouveau mot de passe pour ce parent ?{% endif %}');" style="margin: 0; display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm" style="background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A;" title="{% if CURRENT_LANG == 'ar' %}إعادة تعيين كلمة المرور{% else %}Réinitialiser mot de passe{% endif %}">
+                                    🔑
+                                </button>
+                            </form>
                             <a href="{% url 'portal:parent_delete' p.id %}" class="btn btn-sm" style="background: #FEE2E2; color: #DC2626; border: 1px solid #FCA5A5;" title="{% trans 'crud.delete' %}">
                                 🗑️
                             </a>

@@ -353,3 +353,47 @@ def test_anti_duplicate_student_registration():
     st_orig.refresh_from_db()
     assert st_orig.school == 'Nouvelle École'
 
+
+@pytest.mark.django_db
+def test_admin_parent_create_displays_password_and_reset():
+    """Verifie l'affichage du mot de passe genere a la creation et la reinitialisation par l'admin."""
+    import re
+    client = Client()
+    admin = User.objects.get(username='admin')
+    admin.set_password('CGAESA65')
+    admin.save()
+    client.login(username='admin', password='CGAESA65')
+
+    resp_create = client.post(
+        '/parents/add/',
+        {
+            'full_name_fr': 'Nadia Tazi',
+            'full_name_ar': 'نادية التازي',
+            'phone': '0655443322',
+            'preferred_language': 'fr',
+        },
+        follow=True,
+    )
+    assert resp_create.status_code == 200
+    html_create = resp_create.content.decode('utf-8')
+    assert 'Mot de passe généré' in html_create
+    m1 = re.search(r'Mot de passe généré\s*:\s*([A-Za-z0-9]+)', html_create)
+    assert m1 is not None
+    pwd1 = m1.group(1)
+
+    parent = Parent.objects.get(phone__endswith='655443322')
+    assert parent.user.check_password(pwd1)
+
+    # Reinitialisation du mot de passe
+    resp_reset = client.post(f'/parents/{parent.id}/reset-password/', follow=True)
+    assert resp_reset.status_code == 200
+    html_reset = resp_reset.content.decode('utf-8')
+    assert 'Nouveau mot de passe pour Nadia Tazi' in html_reset
+    m2 = re.search(r'Nouveau mot de passe pour Nadia Tazi\s*:\s*([A-Za-z0-9]+)', html_reset)
+    assert m2 is not None
+    pwd2 = m2.group(1)
+    assert pwd2 != pwd1
+
+    parent.user.refresh_from_db()
+    assert parent.user.check_password(pwd2)
+
