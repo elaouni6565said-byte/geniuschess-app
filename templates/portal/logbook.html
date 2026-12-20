@@ -170,10 +170,23 @@
                                 {{ lg.topic }}
                             </div>
                         </div>
-                        <form method="POST" action="{% url 'portal:logbook_session_delete' lg.id %}" onsubmit="return confirm('Supprimer cette séance du cahier ?');" style="margin: 0;">
-                            {% csrf_token %}
-                            <button type="submit" style="background: none; border: none; color: #DC2626; cursor: pointer; font-size: 0.85rem;" title="Supprimer">🗑️</button>
-                        </form>
+                        <div style="display: flex; align-items: center; gap: 0.35rem;">
+                            <button type="button"
+                                onclick="openEditSessionModal(this)"
+                                data-action="{% url 'portal:logbook_session_edit' lg.id %}"
+                                data-date="{{ lg.date|date:'Y-m-d' }}"
+                                data-type="{{ lg.session_type }}"
+                                data-topic="{{ lg.topic }}"
+                                data-content="{{ lg.content }}"
+                                data-homework="{{ lg.homework }}"
+                                data-trainer="{{ lg.trainer_name }}"
+                                style="background: #EFF6FF; border: 1px solid #BFDBFE; color: #1D4ED8; border-radius: 6px; padding: 0.15rem 0.4rem; cursor: pointer; font-size: 0.82rem;"
+                                title="{% if CURRENT_LANG == 'ar' %}تعديل{% else %}Modifier{% endif %}">✏️</button>
+                            <form method="POST" action="{% url 'portal:logbook_session_delete' lg.id %}" onsubmit="return confirm('{% if CURRENT_LANG == 'ar' %}هل تريد حذف هذه الحصة؟{% else %}Supprimer cette séance du cahier ?{% endif %}');" style="margin: 0;">
+                                {% csrf_token %}
+                                <button type="submit" style="background: #FEF2F2; border: 1px solid #FECACA; color: #DC2626; border-radius: 6px; padding: 0.15rem 0.4rem; cursor: pointer; font-size: 0.82rem;" title="{% if CURRENT_LANG == 'ar' %}حذف{% else %}Supprimer{% endif %}">🗑️</button>
+                            </form>
+                        </div>
                     </div>
                     {% if lg.content %}
                         <p style="font-size: 0.82rem; color: #334155; margin: 0.35rem 0 0 0;">{{ lg.content }}</p>
@@ -318,11 +331,24 @@
                                     <div style="font-size: 0.72rem; color: #2563EB;">📝 {{ ev.session_log.topic }}</div>
                                 {% endif %}
                             </td>
-                            <td style="text-align: center;">
-                                <form method="POST" action="{% url 'portal:logbook_evaluation_delete' ev.id %}" onsubmit="return confirm('Supprimer cette évaluation ?');" style="margin: 0;">
-                                    {% csrf_token %}
-                                    <button type="submit" style="background: none; border: none; color: #DC2626; cursor: pointer;" title="Supprimer">🗑️</button>
-                                </form>
+                            <td style="text-align: center; white-space: nowrap;">
+                                <div style="display: inline-flex; align-items: center; gap: 0.3rem;">
+                                    <button type="button"
+                                        onclick="openEditEvalModal(this)"
+                                        data-action="{% url 'portal:logbook_evaluation_edit' ev.id %}"
+                                        data-student="{{ ev.student|trans_field:CURRENT_LANG }}"
+                                        data-date="{{ ev.date|date:'Y-m-d' }}"
+                                        data-type="{{ ev.eval_type }}"
+                                        data-session="{{ ev.session_log_id|default:'' }}"
+                                        data-stars="{{ ev.stars }}"
+                                        data-comment="{{ ev.comment }}"
+                                        style="background: #FFFBEB; border: 1px solid #FDE68A; color: #B45309; border-radius: 6px; padding: 0.15rem 0.4rem; cursor: pointer; font-size: 0.82rem;"
+                                        title="{% if CURRENT_LANG == 'ar' %}تعديل{% else %}Modifier{% endif %}">✏️</button>
+                                    <form method="POST" action="{% url 'portal:logbook_evaluation_delete' ev.id %}" onsubmit="return confirm('{% if CURRENT_LANG == 'ar' %}هل تريد حذف هذا التقييم؟{% else %}Supprimer cette évaluation ?{% endif %}');" style="margin: 0;">
+                                        {% csrf_token %}
+                                        <button type="submit" style="background: #FEF2F2; border: 1px solid #FECACA; color: #DC2626; border-radius: 6px; padding: 0.15rem 0.4rem; cursor: pointer; font-size: 0.82rem;" title="{% if CURRENT_LANG == 'ar' %}حذف{% else %}Supprimer{% endif %}">🗑️</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                         {% endfor %}
@@ -335,6 +361,108 @@
             </p>
             {% endif %}
         </div>
+    </div>
+</div>
+
+<!-- MODAL MODIFIER SÉANCE -->
+<div id="editSessionModal" onclick="if(event.target===this) closeLogbookModals();" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+    <div class="card" style="width: 100%; max-width: 540px; border-top: 4px solid #2563EB; margin: 0; max-height: 92vh; overflow-y: auto;">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <h3 class="card-title" style="margin: 0;">✏️ {% if CURRENT_LANG == 'ar' %}تعديل الحصة المنجزة{% else %}Modifier la séance réalisée{% endif %}</h3>
+            <button type="button" onclick="closeLogbookModals()" style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: #64748B;">✕</button>
+        </div>
+        <form id="editSessionForm" method="POST" action="" style="display: flex; flex-direction: column; gap: 0.8rem;">
+            {% csrf_token %}
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                <div>
+                    <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">📅 {% if CURRENT_LANG == 'ar' %}التاريخ{% else %}Date{% endif %}</label>
+                    <input type="date" name="date" id="editSessionDate" class="search-input" style="width: 100%;" required>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">🏷️ {% if CURRENT_LANG == 'ar' %}نوع الحصة{% else %}Type{% endif %}</label>
+                    <select name="session_type" id="editSessionType" class="search-input" style="width: 100%;">
+                        {% for val, lbl in session_type_choices %}
+                            <option value="{{ val }}">{{ lbl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">🎯 {% if CURRENT_LANG == 'ar' %}موضوع الحصة / الدرس *{% else %}Thème / Leçon du jour *{% endif %}</label>
+                <input type="text" name="topic" id="editSessionTopic" class="search-input" style="width: 100%;" required>
+            </div>
+            <div>
+                <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">📖 {% if CURRENT_LANG == 'ar' %}المحتوى والتمارين المنجزة{% else %}Contenu & exercices réalisés{% endif %}</label>
+                <textarea name="content" id="editSessionContent" rows="3" class="search-input" style="width: 100%;"></textarea>
+            </div>
+            <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 0.65rem;">
+                <div>
+                    <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">🏠 {% if CURRENT_LANG == 'ar' %}واجب منزلي{% else %}Travail à la maison{% endif %}</label>
+                    <input type="text" name="homework" id="editSessionHomework" class="search-input" style="width: 100%;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">👨‍🏫 {% if CURRENT_LANG == 'ar' %}المؤطر{% else %}Formateur{% endif %}</label>
+                    <input type="text" name="trainer_name" id="editSessionTrainer" class="search-input" style="width: 100%;">
+                </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.25rem;">
+                <button type="button" onclick="closeLogbookModals()" class="btn btn-secondary">{% if CURRENT_LANG == 'ar' %}إلغاء{% else %}Annuler{% endif %}</button>
+                <button type="submit" class="btn btn-primary" style="font-weight: 700;">💾 {% if CURRENT_LANG == 'ar' %}حفظ التعديلات{% else %}Enregistrer{% endif %}</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL MODIFIER ÉVALUATION -->
+<div id="editEvalModal" onclick="if(event.target===this) closeLogbookModals();" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+    <div class="card" style="width: 100%; max-width: 500px; border-top: 4px solid #D97706; margin: 0; max-height: 92vh; overflow-y: auto;">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <h3 class="card-title" style="margin: 0;">✏️ {% if CURRENT_LANG == 'ar' %}تعديل التقييم{% else %}Modifier l'évaluation{% endif %} — <span id="editEvalStudentName" style="color: #B45309;"></span></h3>
+            <button type="button" onclick="closeLogbookModals()" style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: #64748B;">✕</button>
+        </div>
+        <form id="editEvalForm" method="POST" action="" style="display: flex; flex-direction: column; gap: 0.85rem;">
+            {% csrf_token %}
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                <div>
+                    <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">📅 {% if CURRENT_LANG == 'ar' %}التاريخ{% else %}Date{% endif %}</label>
+                    <input type="date" name="date" id="editEvalDate" class="search-input" style="width: 100%;" required>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">🏷️ {% if CURRENT_LANG == 'ar' %}النوع{% else %}Type{% endif %}</label>
+                    <select name="eval_type" id="editEvalType" class="search-input" style="width: 100%;">
+                        {% for val, lbl in eval_type_choices %}
+                            <option value="{{ val }}">{{ lbl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">🔗 {% if CURRENT_LANG == 'ar' %}الحصة المرتبطة (اختياري){% else %}Séance liée (optionnel){% endif %}</label>
+                <select name="session_log_id" id="editEvalSession" class="search-input" style="width: 100%;">
+                    <option value="">-- {% if CURRENT_LANG == 'ar' %}بدون ربط{% else %}Aucune{% endif %} --</option>
+                    {% for lg in session_logs %}
+                        <option value="{{ lg.id }}">{{ lg.date|date:"d/m/Y" }} - {{ lg.topic|truncatechars:35 }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.35rem;">⭐ {% if CURRENT_LANG == 'ar' %}النجوم (1 إلى 5 ★){% else %}Étoiles (1 à 5 ★){% endif %}</label>
+                <input type="hidden" name="stars" id="editEvalStarsInput" value="4">
+                <div class="star-picker" id="editEvalStarPicker">
+                    {% for n in "12345" %}
+                        <button type="button" class="star-btn edit-star-btn" data-val="{{ n }}" onclick="setEditEvalStars({{ n }})">{{ n }}★</button>
+                    {% endfor %}
+                </div>
+            </div>
+            <div>
+                <label style="display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">💬 {% if CURRENT_LANG == 'ar' %}التعليق البيداغوجي{% else %}Commentaire pédagogique{% endif %}</label>
+                <textarea name="comment" id="editEvalComment" rows="3" class="search-input" style="width: 100%;"></textarea>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.25rem;">
+                <button type="button" onclick="closeLogbookModals()" class="btn btn-secondary">{% if CURRENT_LANG == 'ar' %}إلغاء{% else %}Annuler{% endif %}</button>
+                <button type="submit" class="btn btn-primary" style="background: #D97706; border-color: #D97706; font-weight: 700;">💾 {% if CURRENT_LANG == 'ar' %}حفظ التعديلات{% else %}Enregistrer{% endif %}</button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -360,6 +488,50 @@ function setStudentStars(studentId, val) {
         }
     });
 }
+
+function openEditSessionModal(btn) {
+    document.getElementById('editSessionForm').action = btn.dataset.action || '';
+    document.getElementById('editSessionDate').value = btn.dataset.date || '';
+    document.getElementById('editSessionType').value = btn.dataset.type || 'normal';
+    document.getElementById('editSessionTopic').value = btn.dataset.topic || '';
+    document.getElementById('editSessionContent').value = btn.dataset.content || '';
+    document.getElementById('editSessionHomework').value = btn.dataset.homework || '';
+    document.getElementById('editSessionTrainer').value = btn.dataset.trainer || '';
+    document.getElementById('editSessionModal').style.display = 'flex';
+}
+
+function setEditEvalStars(val) {
+    val = Math.max(1, Math.min(5, parseInt(val, 10) || 4));
+    document.getElementById('editEvalStarsInput').value = val;
+    document.querySelectorAll('#editEvalStarPicker .edit-star-btn').forEach(function(b) {
+        var bVal = parseInt(b.getAttribute('data-val'), 10);
+        if (bVal <= val) {
+            b.classList.add('active');
+        } else {
+            b.classList.remove('active');
+        }
+    });
+}
+
+function openEditEvalModal(btn) {
+    document.getElementById('editEvalForm').action = btn.dataset.action || '';
+    document.getElementById('editEvalStudentName').textContent = btn.dataset.student || '';
+    document.getElementById('editEvalDate').value = btn.dataset.date || '';
+    document.getElementById('editEvalType').value = btn.dataset.type || 'session';
+    document.getElementById('editEvalSession').value = btn.dataset.session || '';
+    document.getElementById('editEvalComment').value = btn.dataset.comment || '';
+    setEditEvalStars(btn.dataset.stars || 4);
+    document.getElementById('editEvalModal').style.display = 'flex';
+}
+
+function closeLogbookModals() {
+    document.getElementById('editSessionModal').style.display = 'none';
+    document.getElementById('editEvalModal').style.display = 'none';
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeLogbookModals();
+});
 </script>
 {% endif %}
 {% endblock %}

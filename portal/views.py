@@ -4559,6 +4559,44 @@ def logbook_session_add_view(request):
 
 @trainer_or_admin_required
 @require_POST
+def logbook_session_edit_view(request, log_id):
+    from academy.models import SessionLog
+    lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
+    groups = _get_logbook_groups_for_user(request.user)
+    log = get_object_or_404(SessionLog, id=log_id, group__in=groups)
+
+    topic = (request.POST.get('topic') or '').strip()
+    if not topic:
+        messages.error(request, "Veuillez saisir le thème / la leçon du jour." if lang == 'fr' else "يرجى إدخال موضوع الحصة.")
+        return redirect(f"/logbook/?group={log.group_id}")
+
+    date_str = request.POST.get('date')
+    try:
+        log.date = datetime.strptime(date_str, '%Y-%m-%d').date() if date_str else log.date
+    except ValueError:
+        pass
+
+    session_type = request.POST.get('session_type', log.session_type)
+    if session_type in dict(SessionLog.SESSION_TYPE_CHOICES):
+        log.session_type = session_type
+
+    log.topic = topic
+    log.content = (request.POST.get('content') or '').strip()
+    log.homework = (request.POST.get('homework') or '').strip()
+    log.trainer_name = (request.POST.get('trainer_name') or '').strip()
+    log.save()
+
+    messages.success(
+        request,
+        f"✓ Séance mise à jour ({log.date.strftime('%d/%m/%Y')})."
+        if lang == 'fr' else
+        f"✓ تم تحديث الحصة المنجزة ({log.date.strftime('%d/%m/%Y')})."
+    )
+    return redirect(f"/logbook/?group={log.group_id}")
+
+
+@trainer_or_admin_required
+@require_POST
 def logbook_session_delete_view(request, log_id):
     from academy.models import SessionLog
     groups = _get_logbook_groups_for_user(request.user)
@@ -4632,6 +4670,48 @@ def logbook_evaluations_save_view(request):
             "⚠️ لم يتم إدخال أي تقييم أو ملاحظة."
         )
     return redirect(f"/logbook/?group={group.id}")
+
+
+@trainer_or_admin_required
+@require_POST
+def logbook_evaluation_edit_view(request, eval_id):
+    from academy.models import SessionLog, StudentEvaluation
+    lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
+    groups = _get_logbook_groups_for_user(request.user)
+    ev = get_object_or_404(StudentEvaluation, id=eval_id, group__in=groups)
+
+    date_str = request.POST.get('date')
+    try:
+        ev.date = datetime.strptime(date_str, '%Y-%m-%d').date() if date_str else ev.date
+    except ValueError:
+        pass
+
+    eval_type = request.POST.get('eval_type', ev.eval_type)
+    if eval_type in dict(StudentEvaluation.EVAL_TYPE_CHOICES):
+        ev.eval_type = eval_type
+
+    session_log_id = (request.POST.get('session_log_id') or '').strip()
+    if session_log_id.isdigit():
+        ev.session_log = SessionLog.objects.filter(id=int(session_log_id), group=ev.group).first()
+    else:
+        ev.session_log = None
+
+    stars_raw = (request.POST.get('stars') or '').strip()
+    try:
+        ev.stars = max(1, min(5, int(stars_raw))) if stars_raw else ev.stars
+    except ValueError:
+        pass
+
+    ev.comment = (request.POST.get('comment') or '').strip()
+    ev.save()
+
+    messages.success(
+        request,
+        f"✓ Évaluation de {ev.student.get_full_name('fr')} mise à jour."
+        if lang == 'fr' else
+        f"✓ تم تحديث تقييم {ev.student.get_full_name('ar')}."
+    )
+    return redirect(f"/logbook/?group={ev.group_id}")
 
 
 @trainer_or_admin_required

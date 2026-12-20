@@ -95,6 +95,43 @@ def test_logbook_sessions_and_star_evaluations_flow():
     assert "Adam Test" in txt_n
     assert "★★★★★" in txt_n
 
+    # 5c. Modification d'une séance et d'une évaluation
+    assert reverse("portal:logbook_session_edit", args=[log_obj.id]) in html
+    assert reverse("portal:logbook_evaluation_edit", args=[ev1.id]) in html
+
+    resp_edit_sess = client.post(
+        reverse("portal:logbook_session_edit", args=[log_obj.id]),
+        data={
+            "date": "2026-12-18",
+            "session_type": "revision",
+            "topic": "Finale Roi et Pion (Révision)",
+            "content": "Opposition avancée",
+            "homework": "5 exercices",
+            "trainer_name": "Coach Said",
+        },
+    )
+    assert resp_edit_sess.status_code == 302
+    log_obj.refresh_from_db()
+    assert log_obj.topic == "Finale Roi et Pion (Révision)"
+    assert log_obj.session_type == "revision"
+    assert log_obj.date == date(2026, 12, 18)
+
+    resp_edit_ev = client.post(
+        reverse("portal:logbook_evaluation_edit", args=[ev1.id]),
+        data={
+            "date": "2026-12-18",
+            "eval_type": "exercise",
+            "session_log_id": log_obj.id,
+            "stars": "3",
+            "comment": "À consolider sur les finales",
+        },
+    )
+    assert resp_edit_ev.status_code == 302
+    ev1.refresh_from_db()
+    assert ev1.stars == 3
+    assert ev1.eval_type == "exercise"
+    assert ev1.comment == "À consolider sur les finales"
+
     # 6. Suppression évaluation et séance
     resp_del_ev = client.post(reverse("portal:logbook_evaluation_delete", args=[ev1.id]))
     assert resp_del_ev.status_code == 302
