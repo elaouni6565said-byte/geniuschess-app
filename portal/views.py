@@ -4454,10 +4454,17 @@ def _get_logbook_groups_for_user(user):
     return qs
 
 
-@trainer_or_admin_required
-def logbook_view(request):
+def _get_logbook_redirect_url(request, group_id):
+    """Retourne l'URL de redirection sûre dans /logbook/ ou /logbook/notes/ après une action."""
+    next_url = (request.POST.get('next') or request.GET.get('next') or '').strip()
+    if next_url.startswith('/logbook'):
+        return next_url
+    return f"/logbook/?group={group_id}"
+
+
+def _build_logbook_context(request, eval_limit=50):
+    """Construit le contexte partagé pour le Carnet de Suivi et le Carnet de Notes."""
     from academy.models import SessionLog, StudentEvaluation
-    lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
     groups = _get_logbook_groups_for_user(request.user)
 
     group_id = request.GET.get('group')
@@ -4470,6 +4477,7 @@ def logbook_view(request):
     session_logs = []
     students_rows = []
     recent_evaluations = []
+    group_avg_stars = None
 
     if selected_group:
         session_logs = list(
@@ -4477,16 +4485,20 @@ def logbook_view(request):
             .select_related('schedule', 'created_by')
             .order_by('-date', '-created_at')[:30]
         )
-        recent_evaluations = list(
+        all_group_evals = list(
             StudentEvaluation.objects.filter(group=selected_group)
             .select_related('student', 'session_log', 'created_by')
-            .order_by('-date', '-created_at')[:50]
+            .order_by('-date', '-created_at')
         )
+        recent_evaluations = all_group_evals[:eval_limit] if eval_limit else all_group_evals
+        if all_group_evals:
+            group_avg_stars = round(sum(e.stars for e in all_group_evals) / len(all_group_evals), 1)
+
         group_students = list(
             selected_group.students.filter(active=True).order_by('last_name_fr', 'first_name_fr')
         )
         evals_by_student = {}
-        for ev in StudentEvaluation.objects.filter(group=selected_group).order_by('-date', '-created_at'):
+        for ev in all_group_evals:
             evals_by_student.setdefault(ev.student_id, []).append(ev)
 
         for st in group_students:
@@ -4499,18 +4511,31 @@ def logbook_view(request):
                 'last_eval': st_evals[0] if st_evals else None,
             })
 
-    context = {
+    return {
         'groups': groups,
         'selected_group': selected_group,
         'session_logs': session_logs,
         'students_rows': students_rows,
         'recent_evaluations': recent_evaluations,
+        'group_avg_stars': group_avg_stars,
         'today': date.today(),
         'session_type_choices': SessionLog.SESSION_TYPE_CHOICES,
         'eval_type_choices': StudentEvaluation.EVAL_TYPE_CHOICES,
         'default_trainer': request.user.get_full_name() or request.user.username,
     }
+
+
+@trainer_or_admin_required
+def logbook_view(request):
+    context = _build_logbook_context(request, eval_limit=50)
     return render(request, 'portal/logbook.html', context)
+
+
+@trainer_or_admin_required
+def logbook_notes_view(request):
+    """Interface dédiée uniquement au Carnet de Notes (étoiles 1-5 ★ & commentaires)."""
+    context = _build_logbook_context(request, eval_limit=200)
+    return render(request, 'portal/logbook_notes.html', context)
 
 
 @trainer_or_admin_required
@@ -4669,7 +4694,7 @@ def logbook_evaluations_save_view(request):
             if lang == 'fr' else
             "⚠️ لم يتم إدخال أي تقييم أو ملاحظة."
         )
-    return redirect(f"/logbook/?group={group.id}")
+    return redirect(_get_logbook_redirect_url(request, group.id))
 
 
 @trainer_or_admin_required
@@ -4711,7 +4736,7 @@ def logbook_evaluation_edit_view(request, eval_id):
         if lang == 'fr' else
         f"✓ تم تحديث تقييم {ev.student.get_full_name('ar')}."
     )
-    return redirect(f"/logbook/?group={ev.group_id}")
+    return redirect(_get_logbook_redirect_url(request, ev.group_id))
 
 
 @trainer_or_admin_required
@@ -4723,7 +4748,7 @@ def logbook_evaluation_delete_view(request, eval_id):
     grp_id = ev.group_id
     ev.delete()
     messages.info(request, "✓ Évaluation supprimée.")
-    return redirect(f"/logbook/?group={grp_id}")
+    return redirect(_get_logbook_redirect_url(request, grp_id))
 
 
 @trainer_or_admin_required

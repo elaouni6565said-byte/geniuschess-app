@@ -140,3 +140,31 @@ def test_logbook_sessions_and_star_evaluations_flow():
     resp_del_log = client.post(reverse("portal:logbook_session_delete", args=[log_obj.id]))
     assert resp_del_log.status_code == 302
     assert not SessionLog.objects.filter(id=log_obj.id).exists()
+
+    # 7. Page dédiée "Carnet de Notes" seul (/logbook/notes/)
+    client.force_login(parent_user)
+    assert client.get(reverse("portal:logbook_notes")).status_code == 302
+
+    client.force_login(trainer)
+    notes_url = reverse("portal:logbook_notes") + f"?group={grp.id}"
+    resp_notes = client.get(notes_url)
+    assert resp_notes.status_code == 200
+    notes_html = resp_notes.content.decode("utf-8")
+    assert "Carnet de Notes" in notes_html
+    assert "Sara Test" in notes_html
+    assert "Très bonne participation" in notes_html
+
+    # Sauvegarde depuis /logbook/notes/ redirige vers /logbook/notes/
+    resp_save_from_notes = client.post(
+        reverse("portal:logbook_evaluations_save"),
+        data={
+            "group_id": grp.id,
+            "next": notes_url,
+            "date": "2026-12-20",
+            "eval_type": "session",
+            f"stars_{st1.id}": "5",
+            f"comment_{st1.id}": "Note ajoutée depuis page seule",
+        },
+    )
+    assert resp_save_from_notes.status_code == 302
+    assert resp_save_from_notes["Location"] == notes_url

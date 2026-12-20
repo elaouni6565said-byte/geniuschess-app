@@ -30,6 +30,9 @@
             </select>
         </form>
         {% if selected_group %}
+        <a href="{% url 'portal:logbook_notes' %}?group={{ selected_group.id }}" class="btn btn-primary btn-sm" style="background: #D97706; border-color: #D97706; font-weight: 700; white-space: nowrap;">
+            ⭐ {% if CURRENT_LANG == 'ar' %}دفتر النقط فقط{% else %}Carnet de Notes seul{% endif %}
+        </a>
         <a href="{% url 'portal:logbook_export_excel' %}?group={{ selected_group.id }}&mode=lessons" class="btn btn-secondary btn-sm" style="font-weight: 700; white-space: nowrap;">
             📥 {% if CURRENT_LANG == 'ar' %}تصدير الدروس (Excel){% else %}Exporter Leçons (Excel){% endif %}
         </a>

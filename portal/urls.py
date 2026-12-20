@@ -87,6 +87,7 @@ urlpatterns = [
 
     # Carnet de Suivi Pédagogique (Séances Réalisées & Étoiles 1-5 + Commentaires)
     path('logbook/', views.logbook_view, name='logbook'),
+    path('logbook/notes/', views.logbook_notes_view, name='logbook_notes'),
     path('logbook/session/add/', views.logbook_session_add_view, name='logbook_session_add'),
     path('logbook/session/<int:log_id>/edit/', views.logbook_session_edit_view, name='logbook_session_edit'),
     path('logbook/session/<int:log_id>/delete/', views.logbook_session_delete_view, name='logbook_session_delete'),
