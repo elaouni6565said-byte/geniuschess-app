@@ -750,23 +750,25 @@ document.addEventListener('click', function(e) {
 
 document.addEventListener('DOMContentLoaded', function() {
     if (typeof Chart === 'undefined') return;
+    var chartDataEl = document.getElementById('gca-dashboard-charts-data');
+    var chartData = chartDataEl ? JSON.parse(chartDataEl.textContent) : {};
 
     var revCanvas = document.getElementById('revenueVsUnpaidChart');
     if (revCanvas) {
         new Chart(revCanvas, {
             type: 'bar',
             data: {
-                labels: {{ chart_months_labels|safe }},
+                labels: chartData.months_labels || [],
                 datasets: [
                     {
                         label: '{% if CURRENT_LANG == "ar" %}المداخيل{% else %}Recettes (DH){% endif %}',
-                        data: {{ chart_revenue_data|safe }},
+                        data: chartData.revenue_data || [],
                         backgroundColor: 'rgba(16, 185, 129, 0.85)',
                         borderRadius: 6,
                     },
                     {
                         label: '{% if CURRENT_LANG == "ar" %}المتأخرات{% else %}Impayés (DH){% endif %}',
-                        data: {{ chart_unpaid_data|safe }},
+                        data: chartData.unpaid_data || [],
                         backgroundColor: 'rgba(239, 68, 68, 0.78)',
                         borderRadius: 6,
                     }
@@ -791,10 +793,10 @@ document.addEventListener('DOMContentLoaded', function() {
         new Chart(actCanvas, {
             type: 'doughnut',
             data: {
-                labels: {{ chart_act_labels|safe }},
+                labels: chartData.act_labels || [],
                 datasets: [{
-                    data: {{ chart_act_counts|safe }},
-                    backgroundColor: {{ chart_act_colors|safe }},
+                    data: chartData.act_counts || [],
+                    backgroundColor: chartData.act_colors || [],
                     borderWidth: 2,
                     borderColor: '#FFFFFF'
                 }]
@@ -811,4 +813,5 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
+{{ chart_payload|json_script:"gca-dashboard-charts-data" }}
 {% endblock %}

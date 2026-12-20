@@ -1363,6 +1363,22 @@ def test_open_redirect_protection():
     assert resp_rel['Location'] == '/students/'
 
 
+@pytest.mark.django_db
+def test_register_honeypot_blocks_bots():
+    """Verifie que le champ honeypot website_url bloque les soumissions automatisees sur /register/."""
+    client = Client()
+    resp = client.post('/register/', {
+        'website_url': 'https://spam.example',
+        'parent_name_fr': 'Bot Spam',
+        'parent_name_ar': 'بوت',
+        'parent_phone': '0600009999',
+        'child_name_fr[]': ['Bot Child'],
+        'child_name_ar[]': ['طفل'],
+        'child_birth_date[]': ['2016-01-01'],
+    })
+    assert resp.status_code == 400
+
+
 
 
 

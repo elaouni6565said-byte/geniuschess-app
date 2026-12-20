@@ -3,7 +3,7 @@ import pytest
 from django.test import Client
 from django.urls import reverse
 
-from academy.models import User, Subject, Group, Parent, Student, SessionLog, StudentEvaluation
+from academy.models import User, Subject, Group, Parent, Student, SessionLog, StudentEvaluation, SessionSchedule
 
 
 @pytest.mark.django_db
@@ -14,6 +14,14 @@ def test_logbook_sessions_and_star_evaluations_flow():
 
     subj = Subject.objects.create(name_fr="Échecs Logbook", name_ar="شطرنج")
     grp = Group.objects.create(name_fr="Échecs N3 LB", name_ar="فوج 3", subject=subj)
+    SessionSchedule.objects.create(
+        group=grp,
+        day_of_week=0,
+        start_time="10:00",
+        end_time="12:00",
+        trainer_name_fr="trainer_lb",
+    )
+    trainer_unassigned = User.objects.create_user(username="trainer_other", password="pwd", role="trainer")
     parent = Parent.objects.create(user=parent_user, full_name_fr="Parent LB", phone="0600001234")
     st1 = Student.objects.create(registration_number="GCA-LB1", first_name_fr="Adam", last_name_fr="Test", parent=parent, active=True)
     st2 = Student.objects.create(registration_number="GCA-LB2", first_name_fr="Sara", last_name_fr="Test", parent=parent, active=True)
@@ -27,7 +35,12 @@ def test_logbook_sessions_and_star_evaluations_flow():
     resp_parent = client.get(reverse("portal:logbook"))
     assert resp_parent.status_code == 302
 
-    # 2. Formateur y a accès
+    # 2. Formateur assigné y a accès, formateur non assigné ne voit aucun groupe
+    client.force_login(trainer_unassigned)
+    resp_unassigned = client.get(reverse("portal:logbook") + f"?group={grp.id}")
+    assert resp_unassigned.status_code == 200
+    assert "Adam Test" not in resp_unassigned.content.decode("utf-8")
+
     client.force_login(trainer)
     resp_trainer = client.get(reverse("portal:logbook") + f"?group={grp.id}")
     assert resp_trainer.status_code == 200

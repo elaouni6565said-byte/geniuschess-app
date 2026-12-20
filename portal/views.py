@@ -491,16 +491,21 @@ def dashboard_view(request):
 
     # Données graphiques (ordre chronologique pour lecture gauche -> droite)
     mb_chrono = list(reversed(monthly_breakdown)) if monthly_breakdown else []
-    chart_months_labels = json.dumps([m['label'] for m in mb_chrono])
-    chart_revenue_data = json.dumps([float(m['revenue']) for m in mb_chrono])
-    chart_unpaid_data = json.dumps([float(m['unpaid']) for m in mb_chrono])
-
     act_labels, act_counts, act_colors = [], [], []
     for act in activities:
         st_cnt = Student.objects.filter(active=True, groups__subject=act).distinct().count()
         act_labels.append(act.name_ar if lang == 'ar' else act.name_fr)
         act_counts.append(st_cnt)
         act_colors.append(getattr(act, 'color', '#2563EB') or '#2563EB')
+
+    chart_payload = {
+        'months_labels': [m['label'] for m in mb_chrono],
+        'revenue_data': [float(m['revenue']) for m in mb_chrono],
+        'unpaid_data': [float(m['unpaid']) for m in mb_chrono],
+        'act_labels': act_labels,
+        'act_counts': act_counts,
+        'act_colors': act_colors,
+    }
 
     context = {
         'total_students': total_students,
@@ -525,12 +530,7 @@ def dashboard_view(request):
         'today_sessions_count': today_sessions.count(),
         'wa_today_sent': wa_today_sent,
         'wa_today_total': wa_today_total,
-        'chart_months_labels': chart_months_labels,
-        'chart_revenue_data': chart_revenue_data,
-        'chart_unpaid_data': chart_unpaid_data,
-        'chart_act_labels': json.dumps(act_labels),
-        'chart_act_counts': json.dumps(act_counts),
-        'chart_act_colors': json.dumps(act_colors),
+        'chart_payload': chart_payload,
         'recent_payments': recent_payments,
         'dashboard_payments': dashboard_payments,
         'dashboard_payments_count': len(dashboard_payments),
@@ -2483,6 +2483,27 @@ def register_view(request):
     error_msg = None
 
     if request.method == 'POST':
+        from django.core.cache import cache
+        if request.POST.get('website_url', '').strip():
+            return render(request, 'portal/register.html', {
+                'error_msg': "Soumission invalide." if lang == 'fr' else "إرسال غير صالح.",
+                'CURRENT_LANG': lang,
+            }, status=400)
+
+        reg_ip = _get_client_ip(request)
+        reg_key = f"gca_reg_ip:{reg_ip}"
+        reg_count = int(cache.get(reg_key) or 0)
+        if reg_count >= 10:
+            return render(request, 'portal/register.html', {
+                'error_msg': (
+                    "Trop d'inscriptions depuis cette adresse. Veuillez réessayer plus tard."
+                    if lang == 'fr' else
+                    "تم تجاوز عدد التسجيلات المسموح به. يرجى المحاولة لاحقاً."
+                ),
+                'CURRENT_LANG': lang,
+            }, status=429)
+        cache.set(reg_key, reg_count + 1, 3600)
+
         parent_name_fr = request.POST.get('parent_name_fr', '').strip()
         parent_name_ar = request.POST.get('parent_name_ar', '').strip()
         parent_phone = request.POST.get('parent_phone', '').strip()
@@ -4522,19 +4543,17 @@ def pwa_service_worker_view(request):
 # ==============================================================================
 
 def _get_logbook_groups_for_user(user):
-    """Retourne les groupes accessibles pour le carnet de suivi (tous pour admin, assignés pour formateur)."""
+    """Retourne les groupes accessibles pour le carnet de suivi (tous pour admin, assignés uniquement pour formateur)."""
     qs = Group.objects.select_related('subject', 'level').order_by('subject__name_fr', 'name_fr')
     if user.is_admin_role() or user.is_superuser:
         return qs
     trainer_name = (user.get_full_name() or user.username or '').strip()
     if trainer_name:
-        assigned = qs.filter(
+        return qs.filter(
             Q(schedules__trainer_name_fr__icontains=trainer_name) |
             Q(schedules__trainer_name_ar__icontains=trainer_name)
         ).distinct()
-        if assigned.exists():
-            return assigned
-    return qs
+    return qs.none()
 
 
 def _get_logbook_redirect_url(request, group_id):

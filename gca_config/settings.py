@@ -119,7 +119,9 @@ CSRF_TRUSTED_ORIGINS = [
 
 CSRF_FAILURE_VIEW = 'portal.views.csrf_failure_view'
 
-# Sécurisation des cookies et détection HTTPS derrière Nginx en production
+# Sécurisation des cookies, en-têtes et détection HTTPS derrière Nginx en production
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SESSION_COOKIE_SECURE = True
@@ -145,16 +147,5 @@ WHATSAPP_GATEWAY_URL = os.getenv('WHATSAPP_GATEWAY_URL', 'http://127.0.0.1:3000/
 WHATSAPP_TOKEN = os.getenv('WHATSAPP_TOKEN', '')
 WHATSAPP_SESSION_NAME = os.getenv('WHATSAPP_SESSION_NAME', 'default')
 WHATSAPP_INSTANCE_ID = os.getenv('WHATSAPP_INSTANCE_ID', '')
-
-# Configuration Google Drive (Stockage Cloud 5 To pour Photos & Vidéos via OAuth2 Personnel)
-GOOGLE_DRIVE_FOLDER_ID = os.getenv('GOOGLE_DRIVE_FOLDER_ID', '1MwD-jVDclNwRSjtFr9UbnUWOM-TvwKTh')
-GOOGLE_DRIVE_OAUTH_FILE = os.getenv(
-    'GOOGLE_DRIVE_OAUTH_FILE',
-    os.path.join(BASE_DIR, 'google_drive_oauth.json')
-)
-GOOGLE_DRIVE_CREDENTIALS_FILE = os.getenv(
-    'GOOGLE_DRIVE_CREDENTIALS_FILE',
-    os.path.join(BASE_DIR, 'google_drive_credentials.json')
-)
 
 
