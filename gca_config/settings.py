@@ -119,6 +119,12 @@ CSRF_TRUSTED_ORIGINS = [
 
 CSRF_FAILURE_VIEW = 'portal.views.csrf_failure_view'
 
+# Sécurisation des cookies et détection HTTPS derrière Nginx en production
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
 # Code de sécurité financier (configuré via .env en production)
 ADMIN_FINANCIAL_SECURITY_CODE = os.getenv('ADMIN_FINANCIAL_SECURITY_CODE', '8081')
 
