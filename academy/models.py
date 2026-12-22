@@ -415,6 +415,7 @@ class WhatsAppDispatchLog(models.Model):
     ]
     MESSAGE_TYPES = [
         ('session_reminder', 'Rappel de séance / تذكير بحصة'),
+        ('session_summary', 'Compte-rendu de séance / ملخص الحصة'),
         ('session_cancellation', 'Annulation de séance / إلغاء حصة'),
         ('unpaid_reminder', 'Relance impayé / تذكير بالواجبات'),
         ('admin_alert', 'Alerte administrateur / تنبيه للإدارة'),

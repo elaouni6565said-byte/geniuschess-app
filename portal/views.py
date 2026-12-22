@@ -4711,8 +4711,16 @@ def logbook_session_add_view(request):
     if session_type not in dict(SessionLog.SESSION_TYPE_CHOICES):
         session_type = 'normal'
 
-    SessionLog.objects.create(
+    from academy.models import SessionLog, SessionSchedule
+    matching_schedule = (
+        SessionSchedule.objects.filter(group=group, day_of_week=log_date.weekday())
+        .order_by('start_time')
+        .first()
+    )
+
+    session_log = SessionLog.objects.create(
         group=group,
+        schedule=matching_schedule,
         date=log_date,
         session_type=session_type,
         topic=topic,
@@ -4721,11 +4729,39 @@ def logbook_session_add_view(request):
         trainer_name=(request.POST.get('trainer_name') or request.user.get_full_name() or request.user.username).strip(),
         created_by=request.user,
     )
+
+    notify_parents = request.POST.get('notify_parents') == '1'
+    if notify_parents:
+        import sys
+        import threading
+        from academy.whatsapp_session_summary import dispatch_session_summary_for_log
+
+        if 'pytest' in sys.modules or 'test' in sys.argv:
+            dispatch_session_summary_for_log(session_log, schedule=matching_schedule, delay_seconds=0)
+        else:
+            def _bg_dispatch(log_id, sch_id):
+                from django.db import close_old_connections
+                close_old_connections()
+                try:
+                    lg = SessionLog.objects.select_related('group', 'group__subject', 'schedule').get(id=log_id)
+                    sch = SessionSchedule.objects.filter(id=sch_id).first() if sch_id else None
+                    dispatch_session_summary_for_log(lg, schedule=sch)
+                finally:
+                    close_old_connections()
+
+            threading.Thread(
+                target=_bg_dispatch,
+                args=(session_log.id, matching_schedule.id if matching_schedule else None),
+                daemon=True,
+            ).start()
+
     messages.success(
         request,
-        f"✓ Séance réalisée enregistrée pour {group.name_fr} ({log_date.strftime('%d/%m/%Y')})."
+        f"✓ Séance réalisée enregistrée pour {group.name_fr} ({log_date.strftime('%d/%m/%Y')})"
+        + (" — Compte-rendu envoyé aux parents." if notify_parents else ".")
         if lang == 'fr' else
-        f"✓ تم تسجيل الحصة المنجزة لمجموعة {group.name_ar}."
+        f"✓ تم تسجيل الحصة المنجزة لمجموعة {group.name_ar}"
+        + (" — تم إرسال الملخص لأولياء الأمور." if notify_parents else ".")
     )
     return redirect(f"/logbook/?group={group.id}")
 

@@ -181,3 +181,87 @@ def test_logbook_sessions_and_star_evaluations_flow():
     )
     assert resp_save_from_notes.status_code == 302
     assert resp_save_from_notes["Location"] == notes_url
+
+
+@pytest.mark.django_db
+def test_session_summary_auto_notification_and_cron_deduplication(monkeypatch):
+    from datetime import time as dtime
+    from io import StringIO
+    from django.core.management import call_command
+    from academy.models import Notification, WhatsAppDispatchLog
+
+    admin = User.objects.create_superuser(username="admin_sum", password="pwd", role="admin")
+    p_user_fr = User.objects.create_user(username="p_sum_fr", password="pwd", role="parent")
+    p_user_ar = User.objects.create_user(username="p_sum_ar", password="pwd", role="parent")
+
+    subj = Subject.objects.create(name_fr="Échecs", name_ar="الشطرنج")
+    grp = Group.objects.create(name_fr="Groupe A", name_ar="الفوج أ", subject=subj)
+    # 2026-12-22 is a Tuesday (weekday() == 1)
+    sch = SessionSchedule.objects.create(
+        group=grp,
+        day_of_week=1,
+        start_time=dtime(16, 0),
+        end_time=dtime(18, 0),
+        trainer_name_fr="Coach Said",
+        trainer_name_ar="المدرب سعيد",
+    )
+
+    p_fr = Parent.objects.create(
+        user=p_user_fr, full_name_fr="Karim FR", phone="0611223344", preferred_language="fr"
+    )
+    p_ar = Parent.objects.create(
+        user=p_user_ar, full_name_fr="Nadia AR", full_name_ar="نادية", phone="0622334455", preferred_language="ar"
+    )
+    st1 = Student.objects.create(
+        registration_number="GCA-SUM1", first_name_fr="Youssef", last_name_fr="FR", parent=p_fr, active=True
+    )
+    st2 = Student.objects.create(
+        registration_number="GCA-SUM2", first_name_fr="Salma", last_name_fr="AR", first_name_ar="سلمى", last_name_ar="أ", parent=p_ar, active=True
+    )
+    st1.groups.add(grp)
+    st2.groups.add(grp)
+
+    sent_calls = []
+    monkeypatch.setattr("academy.whatsapp_session_summary.get_active_whatsapp_provider", lambda: "waha")
+
+    def fake_send(phone, message, **kwargs):
+        sent_calls.append((phone, message))
+        return {"success": True, "provider": "waha", "sent_to": phone}
+
+    monkeypatch.setattr("academy.whatsapp_session_summary.send_whatsapp_via_gateway", fake_send)
+
+    # 1. Enregistrement depuis le Carnet de Suivi avec notify_parents=1
+    client = Client()
+    client.force_login(admin)
+    resp = client.post(
+        reverse("portal:logbook_session_add"),
+        data={
+            "group_id": grp.id,
+            "date": "2026-12-22",
+            "session_type": "normal",
+            "topic": "Tactique de la fourchette",
+            "content": "Double attaque du Cavalier + 4 positions",
+            "homework": "2 exercices page 12",
+            "trainer_name": "Coach Said",
+            "notify_parents": "1",
+        },
+    )
+    assert resp.status_code == 302
+    assert len(sent_calls) == 2
+    assert any("Séance terminée" in msg and "Tactique de la fourchette" in msg and "2 exercices page 12" in msg for _, msg in sent_calls)
+    assert any("انتهت الحصة" in msg and "Tactique de la fourchette" in msg for _, msg in sent_calls)
+
+    assert Notification.objects.filter(notification_type="session_summary").count() == 2
+    assert WhatsAppDispatchLog.objects.filter(message_type="session_summary", status="sent", session_schedule=sch).count() == 2
+
+    # 2. Exécution de la commande cron à 18:05 -> aucun doublon ne doit être envoyé
+    out = StringIO()
+    call_command("send_session_summaries", "--date", "2026-12-22", "--time", "18:05", stdout=out)
+    assert len(sent_calls) == 2
+    assert Notification.objects.filter(notification_type="session_summary").count() == 2
+    assert "1 séance(s) traitée(s)" in out.getvalue()
+
+    # 3. Avant l'heure de fin (17:00 < 18:00), le cron ne traite pas la séance
+    out_early = StringIO()
+    call_command("send_session_summaries", "--date", "2026-12-22", "--time", "17:00", stdout=out_early)
+    assert "0 séance(s) traitée(s)" in out_early.getvalue()
