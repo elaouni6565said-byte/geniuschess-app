@@ -1,4 +1,5 @@
 import io
+from datetime import date
 from decimal import Decimal
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -215,9 +216,7 @@ def generate_annual_payments_oui_non_excel(academic_start_year=2026, lang="fr"):
                 oui_counts[(m, y)] += 1
             else:
                 cell_oui.value = ""
-                cell_non.value = non_lbl
-                cell_non.fill = NON_CELL_FILL
-                cell_non.font = Font(name="Segoe UI", size=9, bold=True, color="991B1B")
+                cell_non.value = ""
                 non_counts[(m, y)] += 1
 
         ws.row_dimensions[row_idx].height = 20
@@ -272,6 +271,9 @@ def generate_annual_payments_oui_non_excel(academic_start_year=2026, lang="fr"):
         ),
     ]
 
+    today = date.today()
+    current_ym = (today.year, today.month)
+
     for label, totals_dict, fill, text_hex in summary_specs:
         ws.merge_cells(start_row=row_idx, start_column=1, end_row=row_idx, end_column=2)
         lbl_cell = ws.cell(row=row_idx, column=1, value=label)
@@ -286,8 +288,14 @@ def generate_annual_payments_oui_non_excel(academic_start_year=2026, lang="fr"):
             c_oui = 3 + m_idx * 2
             c_non = c_oui + 1
             ws.merge_cells(start_row=row_idx, start_column=c_oui, end_row=row_idx, end_column=c_non)
-            val_cell = ws.cell(row=row_idx, column=c_oui, value=float(totals_dict[(m, y)]))
-            val_cell.number_format = '#,##0.00 "DH"'
+            is_future_month = (y, m) > current_ym
+            val_cell = ws.cell(
+                row=row_idx,
+                column=c_oui,
+                value=None if is_future_month else float(totals_dict[(m, y)]),
+            )
+            if not is_future_month:
+                val_cell.number_format = '#,##0.00 "DH"'
             val_cell.font = Font(name="Segoe UI", size=10, bold=True, color=text_hex)
             val_cell.fill = fill
             val_cell.alignment = Alignment(horizontal="center", vertical="center")

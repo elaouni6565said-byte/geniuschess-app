@@ -315,12 +315,12 @@ def test_export_annual_oui_non_excel_with_prof_and_centre_sums():
 
     assert ws.cell(row=r_lina, column=2).value == "Échecs"
     assert ws.cell(row=r_lina, column=3).value is None  # Sept 2026 OUI vide
-    assert ws.cell(row=r_lina, column=4).value == "NON"  # Sept 2026 NON
+    assert ws.cell(row=r_lina, column=4).value is None  # Colonne NON laissée vide (sans "NON")
 
     assert "Échecs" in ws.cell(row=r_yassine, column=2).value and "Robotique" in ws.cell(row=r_yassine, column=2).value
     assert ws.cell(row=r_yassine, column=3).value == "OUI"  # Sept 2026 OUI
     assert ws.cell(row=r_yassine, column=4).value is None  # Sept 2026 NON vide
-    assert ws.cell(row=r_yassine, column=6).value == "NON"  # Oct 2026 NON
+    assert ws.cell(row=r_yassine, column=6).value is None  # Oct 2026 NON vide
 
     # Totaux en bas de Septembre 2026 (colonne C)
     sep_payments = [
@@ -338,5 +338,10 @@ def test_export_annual_oui_non_excel_with_prof_and_centre_sums():
     assert ws.cell(row=r_prof, column=3).value == expected_prof
     assert ws.cell(row=r_centre, column=3).value == expected_centre
     assert ws.cell(row=r_total, column=3).value == expected_prof + expected_centre
+
+    # Mois à venir (ex: Juin 2027, colonne U=21) -> pas de sommes affichées
+    assert ws.cell(row=r_prof, column=21).value is None
+    assert ws.cell(row=r_centre, column=21).value is None
+    assert ws.cell(row=r_total, column=21).value is None
 
 
