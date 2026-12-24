@@ -30,6 +30,9 @@
                 <a href="{% url 'portal:export_annual_tracking_excel' %}" style="display: flex; align-items: center; gap: 0.55rem; padding: 0.6rem 0.75rem; border-radius: 8px; text-decoration: none; color: #065F46; font-weight: 700; font-size: 0.86rem; background: #ECFDF5; margin-bottom: 0.25rem;">
                     📊 {% if CURRENT_LANG == 'ar' %}التتبع السنوي للأداء والحضور (Excel){% else %}Suivi Annuel de Paiement (Excel){% endif %}
                 </a>
+                <a href="{% url 'portal:export_annual_oui_non_excel' %}" style="display: flex; align-items: center; gap: 0.55rem; padding: 0.6rem 0.75rem; border-radius: 8px; text-decoration: none; color: #1E3A8A; font-weight: 700; font-size: 0.86rem; background: #EFF6FF; margin-bottom: 0.25rem;">
+                    📋 {% if CURRENT_LANG == 'ar' %}جدول الأداءات نعم/لا (2026-2027){% else %}Tableau Annuel OUI / NON (2026-2027){% endif %}
+                </a>
                 <a href="{% url 'portal:export_paid_excel' %}?month={{ selected_month }}&year={{ selected_year }}" style="display: flex; align-items: center; gap: 0.55rem; padding: 0.55rem 0.75rem; border-radius: 8px; text-decoration: none; color: #1E293B; font-weight: 600; font-size: 0.85rem;">
                     📥 {% if CURRENT_LANG == 'ar' %}تصدير الأداءات (Excel){% else %}Exporter Payants (Excel){% endif %}
                 </a>

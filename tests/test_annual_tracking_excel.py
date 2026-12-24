@@ -242,3 +242,101 @@ def test_annual_full_year_payment_coverage():
     assert Payment.objects.filter(student=student).count() == 10
 
 
+@pytest.mark.django_db
+def test_export_annual_oui_non_excel_with_prof_and_centre_sums():
+    """
+    Vérifie l'export Excel unique (Septembre 2026 -> Juin 2027) avec :
+    - Colonne 1 : Nom et Prénom (1 ligne par élève)
+    - Colonne 2 : Activité(s)
+    - 10 mois x 2 sous-colonnes (OUI / NON)
+    - En bas de chaque mois : Somme reçue par le Prof et Somme reçue par le Centre
+    """
+    subj1 = Subject.objects.create(name_fr="Échecs", name_ar="شطرنج")
+    subj2 = Subject.objects.create(name_fr="Robotique", name_ar="روبوتيك")
+    grp1 = Group.objects.create(name_fr="Échecs G1", name_ar="ف1", subject=subj1)
+    grp2 = Group.objects.create(name_fr="Robotique G1", name_ar="ف2", subject=subj2)
+
+    parent = Parent.objects.create(full_name_fr="Parent OUI NON", phone="0611220099")
+    st1 = Student.objects.create(
+        registration_number="GCA-ON-1",
+        first_name_fr="Yassine",
+        last_name_fr="Berrada",
+        parent=parent,
+        active=True,
+    )
+    st1.groups.add(grp1, grp2)
+    st2 = Student.objects.create(
+        registration_number="GCA-ON-2",
+        first_name_fr="Lina",
+        last_name_fr="Alami",
+        parent=parent,
+        active=True,
+    )
+    st2.groups.add(grp1)
+
+    # Paiement de 250 DH en Septembre 2026 pour st1 (2 activités -> Centre 70 DH, Prof 180 DH)
+    Payment.objects.create(
+        student=st1,
+        amount=Decimal("250.00"),
+        payment_date=date(2026, 9, 5),
+        period_month=9,
+        period_year=2026,
+        payment_method="cash",
+    )
+
+    admin = User.objects.create_superuser(username="admin_on", password="pwd", role="admin")
+    client = Client()
+    client.force_login(admin)
+
+    resp = client.get(reverse("portal:export_annual_oui_non_excel"))
+    assert resp.status_code == 200
+    assert resp["Content-Type"] == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+    import io
+    import openpyxl
+    wb = openpyxl.load_workbook(io.BytesIO(resp.content))
+    assert len(wb.sheetnames) == 1
+    ws = wb.active
+
+    # En-têtes
+    assert ws["A3"].value == "Nom et Prénom"
+    assert ws["B3"].value == "Activité(s)"
+    assert ws["C3"].value == "Septembre 2026"
+    assert ws["C4"].value == "OUI"
+    assert ws["D4"].value == "NON"
+    assert ws["U3"].value == "Juin 2027"
+    assert ws["U4"].value == "OUI"
+    assert ws["V4"].value == "NON"
+
+    # Lignes élèves & totaux recherchés par nom/libellé (indépendant des fixtures)
+    rows_by_col_a = {ws.cell(row=r, column=1).value: r for r in range(5, ws.max_row + 1)}
+    r_lina = rows_by_col_a["Lina Alami"]
+    r_yassine = rows_by_col_a["Yassine Berrada"]
+
+    assert ws.cell(row=r_lina, column=2).value == "Échecs"
+    assert ws.cell(row=r_lina, column=3).value is None  # Sept 2026 OUI vide
+    assert ws.cell(row=r_lina, column=4).value == "NON"  # Sept 2026 NON
+
+    assert "Échecs" in ws.cell(row=r_yassine, column=2).value and "Robotique" in ws.cell(row=r_yassine, column=2).value
+    assert ws.cell(row=r_yassine, column=3).value == "OUI"  # Sept 2026 OUI
+    assert ws.cell(row=r_yassine, column=4).value is None  # Sept 2026 NON vide
+    assert ws.cell(row=r_yassine, column=6).value == "NON"  # Oct 2026 NON
+
+    # Totaux en bas de Septembre 2026 (colonne C)
+    sep_payments = [
+        p for p in Payment.objects.all()
+        if (p.period_month or (p.invoice.period_month if p.invoice else p.payment_date.month)) == 9
+        and (p.period_year or (p.invoice.period_year if p.invoice else p.payment_date.year)) == 2026
+        and p.amount and p.amount > 0
+    ]
+    expected_prof = float(sum(p.coach_share for p in sep_payments))
+    expected_centre = float(sum(p.centre_share for p in sep_payments))
+
+    r_prof = rows_by_col_a["Somme reçue par le Prof (DH)"]
+    r_centre = rows_by_col_a["Somme reçue par le Centre (DH)"]
+    r_total = rows_by_col_a["Total encaissé du mois (DH)"]
+    assert ws.cell(row=r_prof, column=3).value == expected_prof
+    assert ws.cell(row=r_centre, column=3).value == expected_centre
+    assert ws.cell(row=r_total, column=3).value == expected_prof + expected_centre
+
+

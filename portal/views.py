@@ -639,6 +639,28 @@ def export_annual_tracking_excel_view(request):
 
 
 @admin_required
+def export_annual_oui_non_excel_view(request):
+    """
+    Exporte le tableau annuel unique (Septembre 2026 -> Juin 2027) avec :
+    Nom & Prénom, Activité(s), sous-colonnes OUI/NON par mois,
+    et totaux Prof / Centre en bas de chaque mois.
+    """
+    from portal.excel_annual_payments_summary import generate_annual_payments_oui_non_excel
+    lang = getattr(request, 'LANGUAGE_CODE', DEFAULT_LANGUAGE)
+    req_year = request.GET.get('year')
+    start_year = int(req_year) if req_year and req_year.isdigit() else 2026
+
+    excel_data = generate_annual_payments_oui_non_excel(academic_start_year=start_year, lang=lang)
+    filename = f"GCA_Tableau_Paiements_OUI_NON_{start_year}_{start_year + 1}_{lang}.xlsx"
+    response = HttpResponse(
+        excel_data,
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
+
+@admin_required
 def download_planning_pdf_view(request):
     """Export the official master timetable of the academy to a Landscape A4 PDF."""
     lang = request.GET.get('lang')

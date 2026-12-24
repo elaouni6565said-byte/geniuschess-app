@@ -13,6 +13,9 @@
         <a href="{% url 'portal:export_annual_tracking_excel' %}" class="btn" style="background: #059669; color: white; font-weight: 700; box-shadow: 0 2px 4px rgba(5,150,105,0.25);">
             📊 {% if CURRENT_LANG == 'ar' %}التتبع السنوي للأداء والحضور (Excel){% else %}Suivi Annuel de Paiement (Excel){% endif %}
         </a>
+        <a href="{% url 'portal:export_annual_oui_non_excel' %}" class="btn" style="background: #1D4ED8; color: white; font-weight: 700; box-shadow: 0 2px 4px rgba(29,78,216,0.25);">
+            📋 {% if CURRENT_LANG == 'ar' %}جدول الأداءات نعم/لا (2026-2027){% else %}Tableau OUI / NON (2026-2027){% endif %}
+        </a>
         <a href="{% url 'portal:export_paid_excel' %}" class="btn btn-secondary" style="font-weight: 600;">
             📥 {% if CURRENT_LANG == 'ar' %}تصدير لائحة المؤدين (Excel){% else %}Exporter les Payants (Excel){% endif %}
         </a>
