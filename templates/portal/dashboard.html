@@ -14,6 +14,10 @@
             ➕ {% if CURRENT_LANG == 'ar' %}تسجيل أداء جديد{% else %}Nouveau Paiement{% endif %}
         </a>
 
+        <a href="{% url 'portal:export_annual_oui_non_excel' %}" class="btn" style="background: #1D4ED8; color: white; border: none; font-weight: 700; box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);">
+            📋 {% if CURRENT_LANG == 'ar' %}جدول الأداءات نعم/لا (2026-2027){% else %}Tableau OUI / NON (2026-2027){% endif %}
+        </a>
+
         <a href="{% url 'portal:whatsapp_reminders' %}" class="btn" style="background: #16A34A; color: white; border: none; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; box-shadow: 0 2px 6px rgba(22, 163, 74, 0.25);">
             📲 {% if CURRENT_LANG == 'ar' %}متابعة واتساب المباشرة{% else %}Suivi WhatsApp en direct{% endif %}
             {% if wa_today_total > 0 %}
